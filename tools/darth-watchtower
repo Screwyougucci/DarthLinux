@@ -123,4 +123,5 @@ class App(Gtk.Application):
    self.show_message("Report export failed",str(exc))
    return
   self.show_message("Report exported",f"{path}\nSaved with owner-only permissions. Review before sharing: reports may reveal host and security state.")
-App().run(None)
+if __name__ == "__main__":
+    App().run(None)
