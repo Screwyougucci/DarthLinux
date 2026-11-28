@@ -429,5 +429,6 @@ class DarthSettings(Gtk.Application):
             dialog.set_detail(str(exc))
             dialog.show(self.get_active_window())
 
-app = DarthSettings()
-app.run(None)
+if __name__ == "__main__":
+    app = DarthSettings()
+    app.run(None)
