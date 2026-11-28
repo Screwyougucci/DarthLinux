@@ -1,17 +1,29 @@
-/* DARTH UI — GTK 4 system-wide theme */
-@define-color darth_bg #0b0d12;
-@define-color darth_surface #141820;
-@define-color darth_surface_raised #1b202a;
-@define-color darth_border #303846;
+/* DARTH UI — GTK 4 tactical graphite theme */
+@define-color darth_bg #090b10;
+@define-color darth_panel #11151d;
+@define-color darth_surface #171d27;
+@define-color darth_surface_raised #202735;
+@define-color darth_border #303b4b;
 @define-color darth_red #c51d38;
-@define-color darth_text #edf0f5;
-@define-color darth_muted #a3adbb;
+@define-color darth_red_bright #f0445c;
+@define-color darth_text #f1f3f7;
+@define-color darth_muted #9ba8b8;
 window, dialog, .background { background: @darth_bg; color: @darth_text; }
-headerbar, .titlebar { background: @darth_surface; color: @darth_text; border-bottom: 1px solid @darth_border; }
-button { background-image: none; background-color: @darth_surface_raised; color: @darth_text; border: 1px solid @darth_border; border-radius: 8px; padding: 7px 12px; }
-button:hover { background-color: #292f3b; border-color: #586273; }
-button:checked, button.suggested-action { background-color: @darth_red; color: white; border-color: @darth_red; }
-entry, textview, spinbutton, combobox, dropdown { background: @darth_surface; color: @darth_text; border: 1px solid @darth_border; border-radius: 7px; }
+headerbar, .titlebar { background: @darth_panel; color: @darth_text; border-bottom: 1px solid @darth_border; }
+headerbar .title, headerbar .subtitle { color: @darth_text; }
+button { background-image: none; background-color: @darth_surface; color: @darth_text; border: 1px solid @darth_border; border-radius: 9px; padding: 8px 13px; }
+button:hover { background-color: @darth_surface_raised; border-color: #65748a; }
+button:active, button:checked, button.suggested-action { background-color: @darth_red; color: white; border-color: @darth_red_bright; }
+button.destructive-action { background-color: #4b1521; border-color: @darth_red; color: white; }
+entry, textview, spinbutton, combobox, dropdown, listview, columnview { background: @darth_panel; color: @darth_text; border: 1px solid @darth_border; border-radius: 8px; }
+entry:focus, textview:focus { border-color: @darth_red_bright; }
+.sidebar, navigation-sidebar { background: @darth_panel; color: @darth_text; }
+row:selected, .sidebar row:selected { background: alpha(@darth_red, .28); color: white; }
+notebook > header { background: @darth_panel; border-bottom: 1px solid @darth_border; }
+notebook tab:checked { color: @darth_red_bright; }
+progressbar progress, scale highlight { background: @darth_red; }
+switch:checked { background: @darth_red; }
+tooltip { background: #080a0e; color: @darth_text; border: 1px solid @darth_border; }
 selection { background: @darth_red; color: white; }
 label { color: @darth_text; }
 .dim-label { color: @darth_muted; }

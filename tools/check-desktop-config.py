@@ -188,4 +188,18 @@ control = (ROOT / "tools/darth-control-center").read_text(encoding="utf-8").lowe
 if "permission denied" not in control or "unknown (administrator permission required)" not in control:
     sys.exit("Control Center firewall permission handling regression.")
 
+security_installer = (ROOT / "scripts/install-security-tools.sh").read_text(encoding="utf-8")
+for token in ("set -Eeuo pipefail", "pacman -Syu --needed", "ffuf", "mitmproxy", "testssl.sh", "read -r -p", "explicit written permission"):
+    if token not in security_installer:
+        sys.exit(f"Security toolkit installer regression: missing {token}")
+security_docs = (ROOT / "docs/SECURITY-TOOLKIT.md").read_text(encoding="utf-8")
+for token in ("arp-scan", "ffuf", "mitmproxy", "testssl.sh", "written permission", "does not launch scans"):
+    if token not in security_docs:
+        sys.exit(f"Security toolkit documentation regression: missing {token}")
+for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/skel/.config/gtk-4.0/gtk.css"):
+    css = css_path.read_text(encoding="utf-8")
+    for token in ("#090b10", "#c51d38", "#f0445c", "darth_muted"):
+        if token not in css:
+            sys.exit(f"Darth visual theme regression in {css_path.relative_to(ROOT)}: missing {token}")
+
 print(f"Darth desktop checks passed: {len(xml_files)} XML configs, {len(svg_files)} SVG icons, theme, installer and dashboard regressions.")

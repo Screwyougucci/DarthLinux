@@ -1,14 +1,29 @@
-/* DARTH UI — GTK 3 system-wide theme */
-@define-color darth_bg #0b0d12;
-@define-color darth_panel #141820;
+/* DARTH UI — GTK 3 tactical graphite theme */
+@define-color darth_bg #090b10;
+@define-color darth_panel #11151d;
+@define-color darth_surface #171d27;
+@define-color darth_surface_raised #202735;
+@define-color darth_border #303b4b;
 @define-color darth_red #c51d38;
-@define-color darth_text #edf0f5;
-@define-color darth_muted #a3adbb;
+@define-color darth_red_bright #f0445c;
+@define-color darth_text #f1f3f7;
+@define-color darth_muted #9ba8b8;
 window, dialog, .background { background-color: @darth_bg; color: @darth_text; }
-headerbar, .titlebar, toolbar { background-color: @darth_panel; color: @darth_text; border-bottom: 1px solid #303846; }
-button { background-image: none; background-color: #1b202a; color: @darth_text; border: 1px solid #303846; border-radius: 7px; padding: 6px 10px; }
-button:hover { background-color: #292f3b; }
-button:checked, button.suggested-action { background-color: @darth_red; color: #fff; }
-entry, textview, spinbutton, combobox { background-color: #141820; color: @darth_text; border: 1px solid #303846; border-radius: 6px; }
+headerbar, .titlebar, toolbar { background-color: @darth_panel; color: @darth_text; border-bottom: 1px solid @darth_border; box-shadow: 0 2px 10px alpha(#000000, .35); }
+headerbar .title, headerbar .subtitle { color: @darth_text; }
+menubar, .menubar, .menu, menu, .context-menu { background-color: @darth_panel; color: @darth_text; border: 1px solid @darth_border; }
+button { background-image: none; background-color: @darth_surface; color: @darth_text; border: 1px solid @darth_border; border-radius: 8px; padding: 7px 12px; }
+button:hover { background-color: @darth_surface_raised; border-color: #65748a; }
+button:active, button:checked, button.suggested-action { background-color: @darth_red; color: #fff; border-color: @darth_red_bright; }
+button.destructive-action { background-color: #4b1521; border-color: @darth_red; color: #fff; }
+entry, textview, spinbutton, combobox, treeview, list, row { background-color: @darth_panel; color: @darth_text; border: 1px solid @darth_border; border-radius: 7px; }
+entry:focus, textview:focus, spinbutton:focus { border-color: @darth_red_bright; }
+notebook > header { background-color: @darth_panel; border-bottom: 1px solid @darth_border; }
+notebook tab:checked { color: @darth_red_bright; border-bottom: 2px solid @darth_red; }
+.sidebar, placessidebar, placessidebar row { background-color: @darth_panel; color: @darth_text; }
+.sidebar row:selected, placessidebar row:selected, row:selected { background-color: alpha(@darth_red, .28); color: #fff; }
+progressbar progress, scale highlight { background-color: @darth_red; }
+switch:checked { background-color: @darth_red; }
+tooltip { background-color: #080a0e; color: @darth_text; border: 1px solid @darth_border; }
 selection { background-color: @darth_red; color: #fff; }
 .dim-label { color: @darth_muted; }
