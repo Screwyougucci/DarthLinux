@@ -38,4 +38,5 @@ class App(Gtk.Application):
   b=Gtk.Button(label="Refresh hardware inventory");b.connect("clicked",refresh);box.append(b)
   g=Gtk.Label(label="Guidance: Intel/AMD graphics usually use in-kernel drivers plus Mesa. NVIDIA choices depend on exact GPU and kernel. Install only signed packages from configured Arch repositories. Confirm hardware model and read package changes first.");g.set_wrap(True);g.set_xalign(0);box.append(g)
   refresh();w.present()
-App().run(None)
+if __name__ == "__main__":
+ App().run(None)
