@@ -37,20 +37,34 @@ class ControlCenter(Gtk.Application):
     def do_activate(self):
         css = Gtk.CssProvider()
         css.load_from_data(b"""
-            window.darth-window { background: #101116; color: #eeeeF4; }
-            .darth-window label { color: #eeeeF4; }
-            .darth-window .title-1 { color: #f04452; font-weight: 800; }
+            window.darth-window { background: #0a0d12; color: #edf1f7; }
+            .darth-window label { color: #edf1f7; }
+            .darth-window .title-1 {
+                color: #ff6a7e; font-size: 25px; font-weight: 900;
+                letter-spacing: 2px;
+            }
+            .darth-window .dim-label {
+                color: #91a0b3; font-size: 10px; letter-spacing: 1.5px;
+            }
             .darth-window button {
-                background: #20232c; color: #f4f4f6;
-                border: 1px solid #7e2631; border-radius: 10px;
-                padding: 12px;
+                background: linear-gradient(to bottom, #202b39, #17212d);
+                color: #edf1f7; border: 1px solid #344357;
+                border-radius: 12px; padding: 14px;
+                box-shadow: inset 0 1px alpha(#ffffff, .04);
             }
-            .darth-window button:hover { background: #38212a; border-color: #ff4655; }
+            .darth-window button:hover {
+                background: #263548; border-color: #d52b49;
+            }
+            .darth-window button:active {
+                background: #4b1b2a; border-color: #f1a64a;
+            }
             .darth-window .card {
-                background: #191c24; border: 1px solid #44404a;
-                border-radius: 10px; padding: 16px;
+                background: #111823; border: 1px solid #344357;
+                border-left: 4px solid #d52b49; border-radius: 10px;
+                padding: 16px; font-family: monospace;
             }
-            .darth-window .dim-label { color: #a9a9b4; }
+            .darth-window .heading { color: #ffffff; font-weight: 800; }
+            .darth-window .accent-strip { background: #d52b49; min-height: 4px; }
         """)
         display = Gdk.Display.get_default()
         if display:
@@ -61,21 +75,24 @@ class ControlCenter(Gtk.Application):
         win.add_css_class("darth-window")
         release_file = Path("/etc/darth-linux-release")
         release = release_file.read_text(encoding="utf-8").strip() if release_file.exists() else "0.5"
-        win.set_title(f"Darth Linux {release} // Control Center")
-        win.set_default_size(760, 600)
+        win.set_title(f"DARTH COMMAND // {release}")
+        win.set_default_size(900, 720)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         root.set_margin_top(22); root.set_margin_bottom(22)
         root.set_margin_start(24); root.set_margin_end(24)
         win.set_child(root)
 
-        title = Gtk.Label(label=f"DARTH LINUX {release}  //  CONTROL CENTER")
+        title = Gtk.Label(label=f"DARTH COMMAND  //  {release}")
         title.add_css_class("title-1")
         title.set_halign(Gtk.Align.START)
         root.append(title)
-        subtitle = Gtk.Label(label="SYSTEM  •  VIRTUALIZATION  •  NETWORK  •  DEFENSE")
+        subtitle = Gtk.Label(label="MISSION CONTROL  /  HARDWARE  /  NETWORK  /  DEFENSE")
         subtitle.add_css_class("dim-label")
         subtitle.set_halign(Gtk.Align.START)
         root.append(subtitle)
+        accent = Gtk.Box()
+        accent.add_css_class("accent-strip")
+        root.append(accent)
 
         status = Gtk.Label()
         status.set_xalign(0)

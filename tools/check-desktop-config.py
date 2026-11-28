@@ -207,6 +207,17 @@ panel_text = panel.read_text(encoding="utf-8")
 for token in ('value="44"', 'value="24"', 'value="COMMAND"', "darth-linux", "%a %d %b"):
     if token not in panel_text:
         sys.exit(f"Darth panel design regression: missing {token}")
+theme_root = PROFILE / "usr/share/themes/Darth-Command"
+icon_theme = PROFILE / "usr/share/icons/Darth-Command"
+for required in (theme_root / "index.theme", theme_root / "gtk-3.0/gtk.css",
+                 theme_root / "gtk-4.0/gtk.css", icon_theme / "index.theme",
+                 icon_theme / "scalable/apps/darth-linux.svg"):
+    if not required.is_file():
+        sys.exit(f"Missing original Darth Command theme asset: {required.relative_to(ROOT)}")
+install_script = (ROOT / "scripts/install-custom-tools.sh").read_text(encoding="utf-8")
+for token in ("THEME_SOURCE", "ICON_THEME_SOURCE", "Darth-Command", "gtk-update-icon-cache"):
+    if token not in install_script:
+        sys.exit(f"Installed-system theme deployment regression: missing {token}")
 if (ROOT / "mobile/ipod-touch-7").exists():
     sys.exit("Legacy iPod Touch 7 edition must not be included in the main Darth Linux tree.")
 print(f"Darth desktop checks passed: {len(xml_files)} XML configs, {len(svg_files)} SVG icons, theme, installer and dashboard regressions.")
