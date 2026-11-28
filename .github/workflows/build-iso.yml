@@ -15,7 +15,7 @@ on:
       - "scripts/**"
       - ".github/workflows/build-iso.yml"
   push:
-    branches: [main]
+    branches: [main, "upgrade/ui-security-toolkit-2026"]
     paths:
       - "build.sh"
       - "VERSION"
@@ -36,14 +36,14 @@ concurrency:
 
 jobs:
   validate:
-    name: Static and configuration tests (no ISO build)
+    name: Full application and configuration checks (no ISO build)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Validate source in Arch Linux container
+      - name: Validate all applications in Arch Linux container
         run: |
           docker pull archlinux:latest
           docker run --privileged --rm \
@@ -52,24 +52,19 @@ jobs:
             archlinux:latest \
             bash -euo pipefail -c '
               pacman -Syu --noconfirm python nftables desktop-file-utils librsvg
-              python -m py_compile \
-                tools/darth-ai-manager tools/darth-audit tools/darth-center \
-                tools/darth-control-center tools/darth-driver-manager \
-                tools/darth-hwcheck tools/darth-privacy tools/darth-proxy \
-                tools/darth-recovery tools/darth-scope-scan tools/darth-sentinel \
-                tools/darth-settings tools/darth-store tools/darth-watchtower tools/darth-notes tools/check-desktop-config.py
-              for f in tools/darth-av-scan tools/darth-guardian tools/darth-lockdown tools/darth-redlab tools/darth-installer tools/darth-terminal tools/darth-files tools/darth-installer-session; do bash -n "$f"; done
+              python tools/check-apps.py
+              python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py
               for f in packaging/*.desktop; do desktop-file-validate "$f"; done
-              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
               python tools/darth-hwcheck --self-test
               python tools/check-store-catalog.py
               python tools/check-desktop-config.py
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
+              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
             '
 
   build-iso:
-    name: Build and upload ISO (manual only)
-    if: github.event_name == 'workflow_dispatch'
+    name: Build and upload ISO after validation
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/upgrade/ui-security-toolkit-2026')
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 180
