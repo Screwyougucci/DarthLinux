@@ -190,13 +190,19 @@ def start_app(namespace, class_name):
 
 
 def widgets(root):
-    seen = set()
+    # Hold Python wrappers while walking the GTK tree. Storing only id(widget)
+    # permits wrapper IDs to be reused during iteration and can skip siblings.
+    seen = []
 
     def visit(widget):
-        if widget is None or id(widget) in seen:
+        if widget is None or any(widget is existing for existing in seen):
             return
-        seen.add(id(widget))
+        seen.append(widget)
         yield widget
+        if isinstance(widget, Gtk.Window):
+            child = widget.get_child()
+            if child is not None:
+                yield from visit(child)
         if isinstance(widget, Gtk.Notebook):
             for index in range(widget.get_n_pages()):
                 yield from visit(widget.get_nth_page(index))
