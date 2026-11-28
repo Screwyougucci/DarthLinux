@@ -130,6 +130,74 @@ class DarthFunctionalTests(unittest.TestCase):
                 failures.append(f"{app}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
         self.assertFalse(failures, "\n\n".join(failures))
 
+    def test_read_only_diagnostics_and_red_lab(self):
+        for app in ("darth-audit", "darth-privacy", "darth-redlab"):
+            result = run([TOOLS / app], env=self.env, timeout=20)
+            self.assertEqual(result.returncode, 0, app + "\n" + result.stdout + result.stderr)
+
+    def test_file_and_terminal_launchers_forward_arguments(self):
+        marker = self.root / "launcher-args.txt"
+        fake_command(self.bin, "thunar",
+            'printf "%s\\n" "$GTK_THEME" > "$DARTH_LAUNCH_MARKER"; printf "<%s>\\n" "$@" >> "$DARTH_LAUNCH_MARKER"')
+        file_arg = self.root / "folder with spaces"
+        result = run([TOOLS / "darth-files", file_arg],
+            env={**self.env, "DARTH_LAUNCH_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        values = marker.read_text().splitlines()
+        self.assertEqual(values, ["Darth-Command", f"<{file_arg}>"])
+
+        fake_command(self.bin, "xfce4-terminal",
+            'printf "%s\\n" "$@" > "$DARTH_LAUNCH_MARKER"')
+        result = run([TOOLS / "darth-terminal", "--working-directory", str(self.root)],
+            env={**self.env, "DARTH_LAUNCH_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(marker.read_text().splitlines(),
+            ["--icon=darth-linux", "--title=DARTH // TERMINAL", "--working-directory", str(self.root)])
+
+    def test_lockdown_uses_available_session_lock(self):
+        marker = self.root / "lock-called"
+        fake_command(self.bin, "xflock4", 'printf locked > "$DARTH_LOCK_MARKER"\nexit 0')
+        result = run([TOOLS / "darth-lockdown"],
+            env={**self.env, "DARTH_LOCK_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(marker.read_text(), "locked")
+
+    def test_installer_launcher_and_session_use_safe_wrapper(self):
+        marker = self.root / "installer-args.txt"
+        fake_command(self.bin, "xfce4-terminal", 'printf "%s\\n" "$@" > "$DARTH_INSTALLER_MARKER"\nexit 0')
+        fake_command(self.bin, "darth-installer-session", "exit 0")
+        result = run([TOOLS / "darth-installer"], env={**self.env, "DARTH_INSTALLER_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text().splitlines()
+        self.assertIn("--hold", args)
+        self.assertIn("darth-installer-session", args)
+
+        # Exercise the session script with a fake archinstall binary, never the real installer.
+        fake_command(self.bin, "archinstall", 'printf launched > "$DARTH_ARCHINSTALL_MARKER"\nexit 0')
+        fake_command(self.bin, "sudo", 'printf "%s\\n" "$@" > "$DARTH_SUDO_MARKER"\nexit 0')
+        marker2 = self.root / "archinstall-called"
+        result = run([TOOLS / "darth-installer-session"], input_text="\n\n",
+            env={**self.env, "TERM": "xterm", "DARTH_ARCHINSTALL_MARKER": str(marker2),
+                 "DARTH_SUDO_MARKER": str(self.root / "sudo-args.txt")}, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        # CI containers run as root; otherwise the fake sudo wrapper safely intercepts it.
+        if marker2.exists():
+            self.assertEqual(marker2.read_text(), "launched")
+        else:
+            self.assertIn("archinstall", (self.root / "sudo-args.txt").read_text())
+
+    def test_center_dashboard_runs_until_stopped(self):
+        env = {**self.env, "TERM": "xterm", "PYTHONUNBUFFERED": "1"}
+        result = run(["timeout", "--signal=TERM", "2s", sys.executable, TOOLS / "darth-center"],
+            env=env, timeout=6)
+        self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
+
+    def test_runtime_regressions_are_guarded(self):
+        ai_source = (TOOLS / "darth-ai-manager").read_text(encoding="utf-8")
+        self.assertIn("import threading", ai_source)
+        proxy_source = (TOOLS / "darth-proxy").read_text(encoding="utf-8")
+        self.assertIn("Firefox does not accept HTTP proxy credentials", proxy_source)
+
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
