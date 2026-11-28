@@ -307,7 +307,7 @@ class DarthFunctionalTests(unittest.TestCase):
         import runpy
         center = runpy.run_path(str(TOOLS / "darth-center"), run_name="darth_center_test")
         self.assertRegex(center["memory"](), r"MiB used / .* MiB total")
-        self.assertRegex(center["cpu"](), r"^[0-9]+(?:\\.[0-9]+)?%$")
+        self.assertRegex(center["cpu"](), r"^[0-9]+(?:\.[0-9]+)?%$")
         center["subprocess"] = type("FakeSubprocess", (), {
             "run": staticmethod(lambda *args, **kwargs: type("Result", (), {
                 "returncode": 1, "stdout": "", "stderr": "No such file or directory"
