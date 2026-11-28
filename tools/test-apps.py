@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Functional smoke tests for Darth Linux apps. No host firewall or disks are modified."""
+from __future__ import annotations
+import os, shutil, subprocess, sys, tarfile, tempfile, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+
+def run(args, *, input_text=None, env=None, timeout=30):
+    merged = os.environ.copy()
+    if env: merged.update(env)
+    return subprocess.run([str(x) for x in args], input=input_text, text=True,
+        capture_output=True, env=merged, timeout=timeout, check=False)
+
+def fake_command(directory, name, body):
+    path = directory / name
+    path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+class DarthFunctionalTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="darth-qa-")
+        self.root = Path(self.tmp.name)
+        self.home = self.root / "home"; self.home.mkdir()
+        self.bin = self.root / "bin"; self.bin.mkdir()
+        self.env = {"HOME": str(self.home), "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", "")}
+    def tearDown(self): self.tmp.cleanup()
+
+    def test_hardware_check_report_and_self_test(self):
+        smoke = run([TOOLS / "darth-hwcheck", "--self-test"], env=self.env)
+        self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
+        report = run([TOOLS / "darth-hwcheck", "--json"], env=self.env)
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertIn('"product": "Darth Linux Hardware Check"', report.stdout)
+
+    def test_scope_scan_blocks_public_and_oversized_ranges(self):
+        public = run([TOOLS / "darth-scope-scan", "8.8.8.8/32"], env=self.env)
+        self.assertNotEqual(public.returncode, 0)
+        self.assertIn("only private IPv4", public.stderr + public.stdout)
+        wide = run([TOOLS / "darth-scope-scan", "10.0.0.0/8"], env=self.env)
+        self.assertNotEqual(wide.returncode, 0)
+        self.assertIn("exceeds /24", wide.stderr + wide.stdout)
+
+    def test_scope_scan_authorized_private_lab_invokes_nmap_safely(self):
+        marker = self.root / "nmap-args.txt"
+        fake_command(self.bin, "nmap", 'printf "%s\\n" "$@" > "$DARTH_NMAP_MARKER"\nexit 0')
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24"],
+            input_text="I HAVE PERMISSION\n", env={**self.env, "DARTH_NMAP_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(marker.read_text().splitlines(), ["-sn", "-n", "192.168.56.0/24"])
+
+    def test_recovery_backup_restore_round_trip(self):
+        source = self.root / "source"; source.mkdir()
+        (source / "hello.txt").write_text("Darth recovery test\n", encoding="utf-8")
+        archive = self.root / "backup.tar.gz"
+        backup = run([TOOLS / "darth-recovery", "backup", source, archive], env=self.env)
+        self.assertEqual(backup.returncode, 0, backup.stdout + backup.stderr)
+        destination = self.root / "restored"
+        restore = run([TOOLS / "darth-recovery", "restore", archive, destination],
+            input_text="RESTORE\n", env=self.env)
+        self.assertEqual(restore.returncode, 0, restore.stdout + restore.stderr)
+        self.assertEqual((destination / "source" / "hello.txt").read_text(encoding="utf-8"), "Darth recovery test\n")
+
+    def test_recovery_rejects_archive_path_traversal(self):
+        import io
+        archive = self.root / "unsafe.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            info = tarfile.TarInfo("../escaped.txt"); payload = b"must not escape"; info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "restore-target"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+            input_text="RESTORE\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "escaped.txt").exists())
+
+    def test_sentinel_clean_scan_detection_and_quarantine(self):
+        fake_command(self.bin, "clamscan",
+            'if [ "$DARTH_TEST_DETECT" = "1" ]; then printf "%s: Eicar-Test-Signature FOUND\\n" "$DARTH_TEST_TARGET"; exit 1; '
+            'else printf "%s: OK\\n" "$DARTH_TEST_TARGET"; exit 0; fi')
+        target = self.root / "sample.txt"; target.write_text("harmless test fixture", encoding="utf-8")
+        base_env = {**self.env, "DARTH_TEST_TARGET": str(target), "DARTH_TEST_DETECT": "0"}
+        clean = run([TOOLS / "darth-sentinel", target], env=base_env)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertTrue(target.exists())
+        detected = run([TOOLS / "darth-sentinel", target], env={**base_env, "DARTH_TEST_DETECT": "1"})
+        self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
+        self.assertTrue(target.exists(), "Sentinel must not move files without --quarantine")
+        quarantined = run([TOOLS / "darth-sentinel", target, "--quarantine"],
+            input_text="QUARANTINE FILES\n", env={**base_env, "DARTH_TEST_DETECT": "1"})
+        self.assertEqual(quarantined.returncode, 0, quarantined.stdout + quarantined.stderr)
+        self.assertFalse(target.exists())
+        manifest = self.home / ".local/share/darth/quarantine/manifest.jsonl"
+        self.assertTrue(manifest.is_file())
+        self.assertIn("Eicar-Test-Signature", manifest.read_text(encoding="utf-8"))
+
+    def test_guardian_status_reports_darth_table(self):
+        fake_command(self.bin, "nft", 'printf "table inet darth_filter { }\\n"\nexit 0')
+        fake_command(self.bin, "systemctl", 'printf "active\\n"\nexit 0')
+        result = run([TOOLS / "darth-guardian", "status"], env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Darth firewall: active", result.stdout)
+        self.assertIn("nftables service: active", result.stdout)
+
+    def test_av_scanner_runs_fixture_and_preserves_target(self):
+        fake_command(self.bin, "systemctl", "exit 1")
+        fake_command(self.bin, "freshclam", "echo 'fixture updater unavailable' >&2\nexit 1")
+        fake_command(self.bin, "clamscan", 'echo "$*" >> "$DARTH_CLAMSCAN_ARGS"\nexit 0')
+        target = self.root / "av-sample.txt"; target.write_text("harmless AV fixture", encoding="utf-8")
+        args_log = self.root / "clamscan-args.txt"
+        result = run([TOOLS / "darth-av-scan", target],
+            env={**self.env, "DARTH_CLAMSCAN_ARGS": str(args_log)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Scanning:", result.stdout)
+        self.assertTrue(target.exists())
+        self.assertIn("--infected --recursive", args_log.read_text())
+
+    def test_gtk_apps_start_and_remain_alive(self):
+        required = ("xvfb-run", "dbus-run-session", "timeout")
+        missing = [name for name in required if not shutil.which(name)]
+        if missing: self.fail("GTK runtime test dependencies missing: " + ", ".join(missing))
+        apps = ("darth-ai-manager", "darth-control-center", "darth-driver-manager",
+            "darth-notes", "darth-proxy", "darth-settings", "darth-store", "darth-watchtower")
+        failures = []
+        for app in apps:
+            result = run(["xvfb-run", "-a", "dbus-run-session", "--", "timeout",
+                "--signal=TERM", "--kill-after=2s", "5s", sys.executable, TOOLS / app],
+                env=self.env, timeout=12)
+            if result.returncode != 124:
+                failures.append(f"{app}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
+        self.assertFalse(failures, "\n\n".join(failures))
+
+if __name__ == "__main__":
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)
