@@ -304,5 +304,6 @@ class ProxyApp(Gtk.Application):
         subprocess.Popen(["firefox", "--no-remote", "--profile", str(profile_dir)])
         self.status.set_text("Launched '" + cfg["name"] + "' in a dedicated Firefox profile. Session token: " + session + ". Close previous proxy Firefox windows when switching or rotating.")
 
-app = ProxyApp()
-app.run(None)
+if __name__ == "__main__":
+    app = ProxyApp()
+    app.run(None)
