@@ -202,4 +202,11 @@ for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/sk
         if token not in css:
             sys.exit(f"Darth visual theme regression in {css_path.relative_to(ROOT)}: missing {token}")
 
+panel = PROFILE / "etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+panel_text = panel.read_text(encoding="utf-8")
+for token in ('value="42"', 'value="22"', 'value="DARTH"', "darth-linux", "%a %d %b"):
+    if token not in panel_text:
+        sys.exit(f"Darth panel design regression: missing {token}")
+if (ROOT / "mobile/ipod-touch-7").exists():
+    sys.exit("Legacy iPod Touch 7 edition must not be included in the main Darth Linux tree.")
 print(f"Darth desktop checks passed: {len(xml_files)} XML configs, {len(svg_files)} SVG icons, theme, installer and dashboard regressions.")

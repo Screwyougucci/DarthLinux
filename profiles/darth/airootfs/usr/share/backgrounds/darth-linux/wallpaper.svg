@@ -1,29 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
 <defs>
-  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#090a0d"/><stop offset=".55" stop-color="#15171d"/><stop offset="1" stop-color="#07080a"/></linearGradient>
-  <radialGradient id="glow"><stop stop-color="#8f1026" stop-opacity=".30"/><stop offset="1" stop-color="#8f1026" stop-opacity="0"/></radialGradient>
-  <linearGradient id="blade" x2="0" y2="1"><stop stop-color="#ff4b61"/><stop offset="1" stop-color="#7d071b"/></linearGradient>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07090e"/><stop offset=".52" stop-color="#111722"/><stop offset="1" stop-color="#05070b"/></linearGradient>
+ <radialGradient id="redGlow"><stop stop-color="#c51d38" stop-opacity=".34"/><stop offset="1" stop-color="#c51d38" stop-opacity="0"/></radialGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff526b"/><stop offset="1" stop-color="#7b1027"/></linearGradient>
+ <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#748096" stroke-opacity=".12" stroke-width="1"/></pattern>
 </defs>
-<rect width="1920" height="1080" fill="url(#bg)"/>
-<circle cx="1430" cy="500" r="620" fill="url(#glow)"/>
-<g fill="none" stroke="#343840" stroke-width="2" opacity=".45">
-  <path d="M0 180H1920M0 900H1920M180 0V1080M1740 0V1080"/>
-  <path d="M0 260L500 0M1420 1080L1920 820M0 820L450 1080M1460 0L1920 250"/>
-</g>
-<g transform="translate(1440 500)" fill="none" stroke="url(#blade)" stroke-width="16" stroke-linejoin="round">
-  <path d="M0-300L190-170L155 120L0 285L-155 120L-190-170Z"/>
-  <path d="M0-215L112-137L91 87L0 190L-91 87L-112-137Z" stroke-width="7" opacity=".8"/>
-  <path d="M-230-45H230M0-300V285" stroke-width="5" opacity=".65"/>
-</g>
-<g fill="#f0edf0" font-family="Arial,Helvetica,sans-serif">
-  <text x="170" y="465" font-size="34" letter-spacing="12" fill="#b8bac2">SECURITY-FOCUSED • PRIVACY-FIRST</text>
-  <text x="160" y="585" font-size="112" font-weight="700" letter-spacing="4">DARTH LINUX</text>
-  <rect x="170" y="635" width="380" height="5" fill="#b5122b"/>
-  <text x="170" y="700" font-size="28" letter-spacing="6" fill="#a5a7af">CONTROL YOUR SYSTEM.</text>
-  <text x="170" y="748" font-size="28" letter-spacing="6" fill="#a5a7af">PROTECT YOUR WORK.</text>
-</g>
-<g fill="#777b85" font-family="monospace" font-size="16" letter-spacing="3">
-  <text x="170" y="1000">DARTH LINUX 0.5 / ARCH UNDER THE HOOD</text>
-  <text x="1550" y="1000">SITH // GRAPHITE</text>
-</g>
+<rect width="1920" height="1080" fill="url(#bg)"/><rect width="1920" height="1080" fill="url(#grid)"/>
+<ellipse cx="1460" cy="500" rx="520" ry="470" fill="url(#redGlow)"/>
+<g fill="none" stroke="#8793a8" stroke-opacity=".22" stroke-width="2"><path d="M0 140H1920M0 930H1920M130 0V1080M1790 0V1080"/><path d="M0 250L420 0M1500 1080L1920 840M0 830L390 1080M1510 0L1920 240"/></g>
+<g transform="translate(1460 500)"><circle r="300" fill="none" stroke="#c51d38" stroke-opacity=".2" stroke-width="2"/><circle r="258" fill="none" stroke="#aab4c4" stroke-opacity=".18" stroke-width="1" stroke-dasharray="5 14"/><path d="M0-250L174-132L144 112L0 260L-144 112L-174-132Z" fill="#10151e" fill-opacity=".8" stroke="url(#edge)" stroke-width="12"/><path d="M0-180L112-105L92 82L0 178L-92 82L-112-105Z" fill="none" stroke="#e2e6ed" stroke-opacity=".55" stroke-width="3"/><path d="M-205-18H205M0-250V260" stroke="#f0445c" stroke-opacity=".55" stroke-width="3"/><path d="M-90 0L0-110L90 0L0 110Z" fill="none" stroke="#f0445c" stroke-opacity=".45" stroke-width="3"/></g>
+<g font-family="Noto Sans,Arial,sans-serif"><text x="150" y="380" fill="#9ca8ba" font-size="23" letter-spacing="9">SECURITY • PRIVACY • CONTROL</text><text x="142" y="510" fill="#f2f4f8" font-size="108" font-weight="800" letter-spacing="2">DARTH LINUX</text><rect x="152" y="558" width="340" height="5" rx="2" fill="#c51d38"/><text x="154" y="635" fill="#c6ccd6" font-size="28" letter-spacing="5">TAKE CONTROL OF YOUR SYSTEM.</text><text x="154" y="685" fill="#8f9bad" font-size="20" letter-spacing="4">ARCH-POWERED / RELEASE 0.5</text></g>
+<g font-family="monospace" fill="#8994a5" font-size="14" letter-spacing="3"><text x="152" y="1000">DARTH // COMMAND DESKTOP</text><text x="1600" y="1000">SITH-GRAPHITE</text></g>
 </svg>
