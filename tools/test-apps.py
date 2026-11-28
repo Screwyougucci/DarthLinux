@@ -9,7 +9,19 @@ TOOLS = ROOT / "tools"
 def run(args, *, input_text=None, env=None, timeout=30):
     merged = os.environ.copy()
     if env: merged.update(env)
-    return subprocess.run([str(x) for x in args], input=input_text, text=True,
+    argv = [str(x) for x in args]
+    # Source scripts are installed executable by the installer; CI invokes
+    # them through their shebang because Git tracks these source files as data.
+    candidate = Path(argv[0])
+    if candidate.is_file() and candidate.parent == TOOLS and not os.access(candidate, os.X_OK):
+        first = candidate.read_text(encoding="utf-8").splitlines()[0] if candidate.stat().st_size else ""
+        if "python" in first:
+            argv.insert(0, sys.executable)
+        elif "bash" in first or first in ("#!/bin/sh", "#!/usr/bin/env sh"):
+            argv.insert(0, "bash")
+        else:
+            raise AssertionError("Cannot determine test interpreter for " + str(candidate) + ": " + repr(first))
+    return subprocess.run(argv, input=input_text, text=True,
         capture_output=True, env=merged, timeout=timeout, check=False)
 
 def fake_command(directory, name, body):
