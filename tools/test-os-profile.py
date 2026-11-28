@@ -32,6 +32,8 @@ def main() -> int:
     require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
 
     build = read("build.sh")
+    require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
+            "Build script cannot enable serial diagnostics for headless ISO boot tests.")
     for required in (
         'cp -a "$PROFILE_DIR/airootfs/." "$TMP_PROFILE/airootfs/"',
         'ln -sf /usr/lib/systemd/system/graphical.target "$TMP_PROFILE/airootfs/etc/systemd/system/default.target"',

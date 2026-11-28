@@ -81,7 +81,7 @@ jobs:
       - name: Build ISO in a privileged Arch Linux container
         run: |
           docker pull archlinux:latest
-          docker run --privileged --rm \
+          docker run --privileged --rm -e DARTH_CI_SERIAL_CONSOLE=1 \
             -v "${{ github.workspace }}:/src" \
             -w /src \
             archlinux:latest \
@@ -91,6 +91,17 @@ jobs:
               test -n "$(find out -maxdepth 1 -type f -name "*.iso" -print -quit)"
               sha256sum out/*.iso > out/SHA256SUMS
             '
+
+      - name: Install QEMU and UEFI firmware for boot testing
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf
+
+      - name: Boot the live ISO in BIOS and UEFI virtual machines
+        run: |
+          ISO="$(find out -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$ISO"
+          bash tools/test-iso-boot.sh "$ISO"
 
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
