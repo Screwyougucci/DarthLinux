@@ -5,7 +5,9 @@ from __future__ import annotations
 import csv
 import json
 import os
-import runpy
+import importlib.machinery
+import importlib.util
+import sys
 import stat
 import subprocess
 import tempfile
@@ -148,15 +150,36 @@ def subprocess_stub(run=None, popen=None):
     )
 
 
+class ModuleView:
+    """Dictionary-style access to the real module globals used by its functions."""
+    def __init__(self, module):
+        self.module = module
+
+    def __getitem__(self, key):
+        return getattr(self.module, key)
+
+    def __setitem__(self, key, value):
+        setattr(self.module, key, value)
+
+
 def load_tool(name):
-    namespace = runpy.run_path(
-        str(TOOLS / name),
-        run_name="darth_test_" + name.replace("-", "_"),
-    )
-    namespace["Gtk"] = GtkProxy()
-    namespace["GLib"] = ImmediateGLib()
-    namespace["threading"] = SimpleNamespace(Thread=ImmediateThread)
-    return namespace
+    module_name = "darth_test_" + name.replace("-", "_")
+    loader = importlib.machinery.SourceFileLoader(module_name, str(TOOLS / name))
+    spec = importlib.util.spec_from_loader(module_name, loader)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    loader.exec_module(module)
+    module.Gtk = GtkProxy()
+    module.GLib = ImmediateGLib()
+    module.threading = SimpleNamespace(Thread=ImmediateThread)
+    return ModuleView(module)
+
+
+def first_window(app):
+    windows = app.get_windows()
+    if windows:
+        return windows[0]
+    raise AssertionError("GTK application did not create a window")
 
 
 def start_app(namespace, class_name):
@@ -286,7 +309,7 @@ class GtkBehaviorTests(unittest.TestCase):
         launched = []
         app = start_app(ns, "ControlCenter")
         app.open_app = lambda command: launched.append(list(command))
-        win = app.get_active_window()
+        win = first_window(app)
         all_buttons = buttons(win)
         self.assertGreaterEqual(len(all_buttons), 19)
         for button in all_buttons:
@@ -307,7 +330,7 @@ class GtkBehaviorTests(unittest.TestCase):
         ns["run"] = lambda args: calls.append(list(args)) or "fixture: " + args[0]
         app = start_app(ns, "App")
         self.assertEqual(len(calls), 6)
-        report = next(w for w in widgets(app.get_active_window()) if isinstance(w, Gtk.TextView))
+        report = next(w for w in widgets(first_window(app)) if isinstance(w, Gtk.TextView))
         initial = report.get_buffer().get_text(report.get_buffer().get_start_iter(), report.get_buffer().get_end_iter(), True)
         for heading in ("PCI DEVICES", "USB DEVICES", "NETWORK", "GRAPHICS", "FIRMWARE ERRORS", "BLOCK DEVICES"):
             self.assertIn(heading, initial)
