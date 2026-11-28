@@ -1,0 +1,35 @@
+/* Darth Command GTK3 theme — original graphite, crimson and signal-amber palette */
+@define-color theme_bg_color #0a0d12;
+@define-color theme_fg_color #edf1f7;
+@define-color theme_base_color #10151d;
+@define-color theme_text_color #edf1f7;
+@define-color theme_selected_bg_color #a91e37;
+@define-color theme_selected_fg_color #ffffff;
+@define-color darth_panel #111823;
+@define-color darth_surface #182231;
+@define-color darth_raise #202d3d;
+@define-color darth_line #344357;
+@define-color darth_red #d52b49;
+@define-color darth_signal #f1a64a;
+@define-color darth_mute #91a0b3;
+* { -GtkWidget-focus-line-width: 1; -GtkWidget-focus-padding: 2; }
+window, dialog, .background { background-color: @theme_bg_color; color: @theme_fg_color; }
+headerbar, .titlebar, toolbar { background-image: none; background-color: @darth_panel; color: @theme_fg_color; border: 0; border-bottom: 1px solid @darth_line; box-shadow: 0 2px 12px alpha(#000000, .42); }
+headerbar .title, headerbar .subtitle { color: @theme_fg_color; }
+menubar, .menubar, .menu, menu, .context-menu { background: @darth_panel; color: @theme_fg_color; border: 1px solid @darth_line; }
+button { background-image: linear-gradient(to bottom, #202b39, #17212d); background-color: @darth_surface; color: @theme_fg_color; border: 1px solid @darth_line; border-radius: 8px; padding: 7px 13px; box-shadow: inset 0 1px alpha(#ffffff, .035); }
+button:hover { background-image: none; background-color: @darth_raise; border-color: #64768e; }
+button:active, button:checked, button.suggested-action { background-image: none; background-color: #922039; border-color: @darth_red; color: #fff; }
+button.destructive-action { background: #451a25; border-color: @darth_red; color: #fff; }
+entry, textview, spinbutton, combobox, treeview, list, row { background-color: @theme_base_color; color: @theme_fg_color; border: 1px solid @darth_line; border-radius: 7px; }
+entry:focus, textview:focus, spinbutton:focus { border-color: @darth_signal; }
+notebook > header { background: @darth_panel; border-bottom: 1px solid @darth_line; }
+notebook tab:checked { color: @darth_signal; border-bottom: 2px solid @darth_red; }
+.sidebar, placessidebar { background: @darth_panel; color: @theme_fg_color; }
+.sidebar row:selected, placessidebar row:selected, row:selected { background: alpha(@darth_red, .28); color: #fff; }
+progressbar trough { background: #202a37; border-radius: 8px; }
+progressbar progress, scale highlight { background: @darth_red; border-radius: 8px; }
+switch:checked { background: @darth_red; }
+tooltip { background: #080b10; color: @theme_fg_color; border: 1px solid @darth_line; }
+selection { background: @darth_red; color: #fff; }
+.dim-label { color: @darth_mute; }

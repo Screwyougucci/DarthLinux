@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Darth Command
+Comment=Original Darth Linux icon identity with Adwaita fallback
+Inherits=Adwaita,hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size= scalable
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Applications
