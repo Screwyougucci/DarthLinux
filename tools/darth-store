@@ -432,4 +432,5 @@ def shutil_which(name):
     return shutil.which(name)
 
 
-Store().run(None)
+if __name__ == "__main__":
+    Store().run(None)
