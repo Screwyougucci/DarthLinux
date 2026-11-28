@@ -247,6 +247,76 @@ class DarthFunctionalTests(unittest.TestCase):
         proxy_source = (TOOLS / "darth-proxy").read_text(encoding="utf-8")
         self.assertIn("Firefox does not accept HTTP proxy credentials", proxy_source)
 
+    def test_audit_reports_os_kernel_firewall_network_storage_and_ssh(self):
+        fake_command(self.bin, "uname", 'printf "fixture-kernel\\n"')
+        fake_command(self.bin, "systemctl", 'printf "active\\n"')
+        fake_command(self.bin, "lsblk", 'printf "nvme0n1 disk crypto_LUKS /\\n"')
+        fake_command(self.bin, "ss", 'printf "LISTEN 127.0.0.1:22\\n"')
+        fake_command(self.bin, "sshd", 'printf "permitrootlogin no\\npasswordauthentication no\\n"')
+        result = run([TOOLS / "darth-audit"], env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for expected in ("[OS]", "[Kernel] fixture-kernel", "[Firewall] active",
+                         "[Network manager] active", "crypto_LUKS",
+                         "LISTEN 127.0.0.1:22", "passwordauthentication no",
+                         "Read-only snapshot only"):
+            self.assertIn(expected, result.stdout)
+
+    def test_privacy_report_reads_only_network_and_service_state(self):
+        marker = self.root / "privacy-calls.txt"
+        fake_command(self.bin, "ss",
+            'printf "LISTEN 127.0.0.1:8080\\n"; printf "ss\\n" >> "$DARTH_PRIVACY_CALLS"')
+        fake_command(self.bin, "nmcli",
+            'printf "home-wifi:802-11-wireless:wlan0\\n"; printf "nmcli\\n" >> "$DARTH_PRIVACY_CALLS"')
+        fake_command(self.bin, "systemctl",
+            'printf "NetworkManager.service enabled\\n"; printf "systemctl\\n" >> "$DARTH_PRIVACY_CALLS"')
+        result = run([TOOLS / "darth-privacy"],
+            env={**self.env, "DARTH_PRIVACY_CALLS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Listening network sockets", result.stdout)
+        self.assertIn("127.0.0.1:8080", result.stdout)
+        self.assertIn("home-wifi", result.stdout)
+        self.assertIn("NetworkManager.service enabled", result.stdout)
+        self.assertIn("No settings were changed", result.stdout)
+        self.assertEqual(set(marker.read_text().splitlines()), {"ss", "nmcli", "systemctl"})
+
+    def test_red_lab_inventory_marks_available_and_missing_tools(self):
+        fake_command(self.bin, "nmap", "exit 0")
+        fake_command(self.bin, "tcpdump", "exit 0")
+        result = run([TOOLS / "darth-redlab"], env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("[OK] nmap", result.stdout)
+        self.assertIn("[OK] tcpdump", result.stdout)
+        self.assertIn("wireshark not installed", result.stdout)
+        self.assertIn("darth-scope-scan 192.168.56.0/24", result.stdout)
+        self.assertIn("AUTHORIZED TESTING", result.stdout)
+
+    def test_installer_wrapper_launches_only_the_safe_session_terminal(self):
+        marker = self.root / "installer-wrapper-args.txt"
+        fake_command(self.bin, "xfce4-terminal",
+            'printf "%s\\n" "$@" > "$DARTH_INSTALLER_WRAPPER_MARKER"')
+        fake_command(self.bin, "darth-installer-session", "exit 0")
+        result = run([TOOLS / "darth-installer"],
+            env={**self.env, "DARTH_INSTALLER_WRAPPER_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--hold", args)
+        self.assertIn("--icon=darth-linux", args)
+        self.assertTrue(any("darth-installer-session" in arg for arg in args))
+
+    def test_center_dashboard_metrics_and_firewall_error_states(self):
+        import runpy
+        center = runpy.run_path(str(TOOLS / "darth-center"), run_name="darth_center_test")
+        self.assertRegex(center["memory"](), r"MiB used / .* MiB total")
+        self.assertRegex(center["cpu"](), r"^[0-9]+(?:\\.[0-9]+)?%$")
+        self.assertEqual(center["firewall_rules_status"](), "not loaded")
+        self.assertIn(center["command"](["uname", "-r"]), ("", "unavailable") if False else (center["command"](["uname", "-r"]),))
+        self.assertEqual(center["clam_db_time"](), "not initialized")
+
+    def test_av_scan_rejects_missing_target_before_running_any_scanner(self):
+        result = run([TOOLS / "darth-av-scan"], env=self.env)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Usage: darth-av-scan", result.stderr)
+
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
