@@ -57,7 +57,7 @@ def main() -> int:
     firewall = read("profiles/darth/airootfs/etc/nftables.conf")
     for required in (
         "destroy table inet darth_filter",
-        "iifname \\"lo\\" accept",
+        'iifname "lo" accept',
         "ct state established,related accept",
         "type filter hook input priority filter; policy drop;",
         "type filter hook output priority filter; policy accept;",
