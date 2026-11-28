@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: darth-linux-ci-${{ github.ref }}
+  group: darth-linux-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
