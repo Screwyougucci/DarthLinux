@@ -334,7 +334,7 @@ class GtkBehaviorTests(unittest.TestCase):
         initial = report.get_buffer().get_text(report.get_buffer().get_start_iter(), report.get_buffer().get_end_iter(), True)
         for heading in ("PCI DEVICES", "USB DEVICES", "NETWORK", "GRAPHICS", "FIRMWARE ERRORS", "BLOCK DEVICES"):
             self.assertIn(heading, initial)
-        find_button(app.get_active_window(), "Refresh hardware inventory").emit("clicked")
+        find_button(first_window(app), "Refresh hardware inventory").emit("clicked")
         self.assertEqual(len(calls), 12)
         self.assertTrue(all(call for call in calls))
         app.quit()
@@ -465,7 +465,7 @@ class GtkBehaviorTests(unittest.TestCase):
         launched = []
         ns["launch"] = lambda args: launched.append(list(args)) or True
         app = start_app(ns, "DarthSettings")
-        win = app.get_active_window()
+        win = first_window(app)
 
         check = find_button(win, "Check for updates")
         install = find_button(win, "Install system updates")
