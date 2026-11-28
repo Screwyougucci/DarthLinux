@@ -45,7 +45,7 @@ if not wallpaper.is_file():
 
 greeter = PROFILE / "etc/lightdm/lightdm-gtk-greeter.conf"
 greeter_text = greeter.read_text(encoding="utf-8")
-for setting in ("theme-name=adw-gtk3-dark", "icon-theme-name=Adwaita", "background=/usr/share/backgrounds/darth-linux/wallpaper.svg"):
+for setting in ("theme-name=Darth-Command", "icon-theme-name=Darth-Command", "background=/usr/share/backgrounds/darth-linux/wallpaper.svg"):
     if setting not in greeter_text:
         sys.exit(f"LightDM greeter is missing setting: {setting}")
 
@@ -54,7 +54,7 @@ for gtk_settings in (
     PROFILE / "etc/skel/.config/gtk-4.0/settings.ini",
 ):
     settings_text = gtk_settings.read_text(encoding="utf-8")
-    if "gtk-theme-name=adw-gtk3-dark" not in settings_text or "gtk-application-prefer-dark-theme=true" not in settings_text:
+    if "gtk-theme-name=Darth-Command" not in settings_text or "gtk-application-prefer-dark-theme=true" not in settings_text:
         sys.exit(f"GTK theme defaults are incomplete in {gtk_settings.relative_to(ROOT)}")
 
 terminal = PROFILE / "etc/skel/.config/xfce4/terminal/terminalrc"
@@ -111,7 +111,7 @@ files_wrapper = (ROOT / "tools/darth-files").read_text(encoding="utf-8")
 for token in ("--icon=darth-linux", "DARTH // TERMINAL"):
     if token not in terminal_wrapper:
         sys.exit(f"Darth Terminal branding regression: missing {token}")
-if "GTK_THEME=adw-gtk3-dark" not in files_wrapper or "exec thunar" not in files_wrapper:
+if "GTK_THEME=Darth-Command" not in files_wrapper or "exec thunar" not in files_wrapper:
     sys.exit("Darth Files must launch Thunar with the Darth GTK theme.")
 for app_path in (ROOT / "tools/darth-settings", ROOT / "tools/darth-control-center"):
     app_source = app_path.read_text(encoding="utf-8")
@@ -196,9 +196,9 @@ security_docs = (ROOT / "docs/SECURITY-TOOLKIT.md").read_text(encoding="utf-8")
 for token in ("arp-scan", "ffuf", "mitmproxy", "testssl.sh", "written permission", "does not launch scans"):
     if token not in security_docs:
         sys.exit(f"Security toolkit documentation regression: missing {token}")
-for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/skel/.config/gtk-4.0/gtk.css"):
+for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/skel/.config/gtk-4.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-3.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-4.0/gtk.css"):
     css = css_path.read_text(encoding="utf-8")
-    for token in ("#090b10", "#c51d38", "#f0445c", "darth_muted"):
+    for token in ("#0a0d12", "#d52b49", "#f1a64a", "darth_muted"):
         if token not in css:
             sys.exit(f"Darth visual theme regression in {css_path.relative_to(ROOT)}: missing {token}")
 

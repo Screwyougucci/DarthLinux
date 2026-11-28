@@ -28,3 +28,10 @@ switch:checked { background-color: @darth_red; }
 tooltip { background-color: #080b10; color: @darth_text; border: 1px solid @darth_border; }
 selection { background-color: @darth_red; color: #fff; }
 .dim-label { color: @darth_muted; }
+
+/* XFCE panel and task switcher — restrained command-console treatment */
+#XfcePanelWindow, .xfce4-panel { background-color: #0c1119; color: #edf1f7; border-top: 1px solid #344357; }
+#whiskermenu-button { background-image: none; background-color: #17212d; border: 1px solid #52647b; border-radius: 7px; margin: 3px 5px; }
+#whiskermenu-button:hover { background-color: #263548; border-color: #d52b49; }
+#tasklist button { border-radius: 6px; margin: 3px 2px; padding: 3px 9px; }
+#tasklist button:checked { background-color: #321925; border-bottom: 2px solid #d52b49; }
