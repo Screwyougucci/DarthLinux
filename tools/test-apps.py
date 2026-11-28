@@ -112,12 +112,12 @@ class DarthFunctionalTests(unittest.TestCase):
 
         calls = self.root / "guardian-calls.txt"
         fake_command(self.bin, "systemctl",
-            'printf "systemctl %s\\\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; if [ "$1" = "is-active" ]; then exit 1; fi; exit 0')
+            'printf "systemctl %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; if [ "$1" = "is-active" ]; then exit 1; fi; exit 0')
         fake_command(self.bin, "nft",
-            'printf "nft %s\\\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; exit 0')
+            'printf "nft %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; exit 0')
 
         enable = run([TOOLS / "darth-guardian", "enable"],
-            input_text="ENABLE FIREWALL\\n",
+            input_text="ENABLE FIREWALL\n",
             env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
         self.assertEqual(enable.returncode, 0, enable.stdout + enable.stderr)
         enabled_calls = calls.read_text(encoding="utf-8").splitlines()
@@ -129,7 +129,7 @@ class DarthFunctionalTests(unittest.TestCase):
 
         calls.write_text("", encoding="utf-8")
         disable = run([TOOLS / "darth-guardian", "disable"],
-            input_text="DISABLE FIREWALL\\n",
+            input_text="DISABLE FIREWALL\n",
             env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
         self.assertEqual(disable.returncode, 0, disable.stdout + disable.stderr)
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
@@ -137,7 +137,7 @@ class DarthFunctionalTests(unittest.TestCase):
 
         calls.write_text("", encoding="utf-8")
         cancelled = run([TOOLS / "darth-guardian", "disable"],
-            input_text="NO\\n",
+            input_text="NO\n",
             env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
         self.assertNotEqual(cancelled.returncode, 0)
         self.assertEqual(calls.read_text(encoding="utf-8"), "",
