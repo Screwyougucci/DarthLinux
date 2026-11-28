@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+"""Behavior tests for the GTK applications. External services and system changes are mocked."""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import runpy
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk, GLib
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+Gtk.init()
+
+
+class ImmediateThread:
+    """Run worker functions inline so CI can assert their results deterministically."""
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self.target = target
+        self.args = args
+        self.kwargs = kwargs or {}
+
+    def start(self):
+        self.target(*self.args, **self.kwargs)
+
+    def join(self, timeout=None):
+        return None
+
+
+class ImmediateGLib:
+    SOURCE_REMOVE = GLib.SOURCE_REMOVE
+    SOURCE_CONTINUE = GLib.SOURCE_CONTINUE
+
+    @staticmethod
+    def idle_add(callback, *args, **kwargs):
+        return callback(*args)
+
+    @staticmethod
+    def timeout_add(*args, **kwargs):
+        return 1
+
+    @staticmethod
+    def timeout_add_seconds(*args, **kwargs):
+        return 1
+
+    @staticmethod
+    def source_remove(*args, **kwargs):
+        return True
+
+
+DIALOGS = []
+
+
+class DialogStub:
+    def __init__(self, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.response_callback = None
+        self.destroyed = False
+        self.message = kwargs.get("text", "")
+        self.detail = ""
+        self.secondary = ""
+        DIALOGS.append(self)
+
+    def connect(self, signal, callback):
+        if signal == "response":
+            self.response_callback = callback
+
+    def add_button(self, *args, **kwargs):
+        return None
+
+    def set_secondary_text(self, value):
+        self.secondary = value
+
+    def set_message(self, value):
+        self.message = value
+
+    def set_detail(self, value):
+        self.detail = value
+
+    def present(self, *args, **kwargs):
+        return None
+
+    def show(self, *args, **kwargs):
+        return None
+
+    def destroy(self):
+        self.destroyed = True
+
+    def respond(self, response):
+        if self.response_callback:
+            self.response_callback(self, response)
+
+
+class GtkProxy:
+    MessageDialog = DialogStub
+    AlertDialog = DialogStub
+
+    def __getattr__(self, name):
+        return getattr(Gtk, name)
+
+
+class FakeProcess:
+    def __init__(self, args=None):
+        self.args = args
+        self.returncode = None
+        self.terminated = False
+        self.killed = False
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        self.returncode = 0
+
+    def kill(self):
+        self.killed = True
+        self.returncode = -9
+
+    def wait(self, timeout=None):
+        if self.returncode is None:
+            self.returncode = 0
+        return self.returncode
+
+
+def result(returncode=0, stdout="", stderr=""):
+    return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+
+def subprocess_stub(run=None, popen=None):
+    return SimpleNamespace(
+        run=run or (lambda *a, **k: result()),
+        Popen=popen or (lambda args, **kwargs: FakeProcess(args)),
+        TimeoutExpired=subprocess.TimeoutExpired,
+        DEVNULL=subprocess.DEVNULL,
+        STDOUT=subprocess.STDOUT,
+        PIPE=subprocess.PIPE,
+    )
+
+
+def load_tool(name):
+    namespace = runpy.run_path(
+        str(TOOLS / name),
+        run_name="darth_test_" + name.replace("-", "_"),
+    )
+    namespace["Gtk"] = GtkProxy()
+    namespace["GLib"] = ImmediateGLib()
+    namespace["threading"] = SimpleNamespace(Thread=ImmediateThread)
+    return namespace
+
+
+def start_app(namespace, class_name):
+    app = namespace[class_name]()
+    app.register(None)
+    app.do_activate()
+    return app
+
+
+def widgets(root):
+    seen = set()
+
+    def visit(widget):
+        if widget is None or id(widget) in seen:
+            return
+        seen.add(id(widget))
+        yield widget
+        if isinstance(widget, Gtk.Notebook):
+            for index in range(widget.get_n_pages()):
+                yield from visit(widget.get_nth_page(index))
+        if hasattr(widget, "get_first_child"):
+            child = widget.get_first_child()
+            while child is not None:
+                current = child
+                child = child.get_next_sibling()
+                yield from visit(current)
+
+    yield from visit(root)
+
+
+def buttons(root):
+    return [widget for widget in widgets(root) if isinstance(widget, Gtk.Button)]
+
+
+def find_button(root, label):
+    for button in buttons(root):
+        if button.get_label() == label:
+            return button
+    raise AssertionError("Could not find button: " + label)
+
+
+def set_text_buffer(view, value):
+    buf = view.get_buffer()
+    buf.set_text(value)
+    return buf
+
+
+class GtkBehaviorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="darth-gui-")
+        self.home = Path(self.temp.name) / "home"
+        self.home.mkdir()
+        self.old_home = os.environ.get("HOME")
+        os.environ["HOME"] = str(self.home)
+        DIALOGS.clear()
+
+    def tearDown(self):
+        if self.old_home is None:
+            os.environ.pop("HOME", None)
+        else:
+            os.environ["HOME"] = self.old_home
+        self.temp.cleanup()
+
+    def test_ai_manager_download_model_selection_local_server_and_stop(self):
+        ns = load_tool("darth-ai-manager")
+        model_dir = Path(self.temp.name) / "models"
+        log_dir = Path(self.temp.name) / "logs"
+        ns["MODEL_DIR"] = model_dir
+        ns["LOG_DIR"] = log_dir
+        ns["SERVER_LOG"] = log_dir / "server.log"
+        ns["shutil"] = SimpleNamespace(which=lambda name: "/fake/" + name if name in ("hf", "llama-server") else None)
+        launches = []
+        processes = []
+
+        def fake_popen(args, **kwargs):
+            launches.append(list(args))
+            proc = FakeProcess(args)
+            processes.append(proc)
+            return proc
+
+        ns["subprocess"] = subprocess_stub(popen=fake_popen)
+        app = start_app(ns, "AIManager")
+
+        app.repo.set_text("not a valid repository")
+        app.filename.set_text("../bad.gguf")
+        app.download_model()
+        self.assertIn("valid Hugging Face", app.status.get_text())
+        self.assertEqual(launches, [])
+
+        app.repo.set_text("bartowski/Qwen2.5-3B-Instruct-GGUF")
+        app.filename.set_text("Qwen2.5-3B-Instruct-Q4_K_M.gguf")
+        app.download_model()
+        self.assertEqual(launches[0][0:3], ["hf", "download", "bartowski/Qwen2.5-3B-Instruct-GGUF"])
+        self.assertTrue(app.cancel_button.get_sensitive())
+        app.download_proc.returncode = 0
+        app.poll_download()
+        self.assertIn("Download completed", app.status.get_text())
+
+        local_repo = model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF"
+        local_repo.mkdir(parents=True, exist_ok=True)
+        local_model = local_repo / "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
+        local_model.write_bytes(b"test GGUF placeholder")
+        app.refresh_models()
+        self.assertIn(str(local_model), app.models)
+
+        app.run_model()
+        server_args = launches[-1]
+        self.assertIn("--host", server_args)
+        self.assertEqual(server_args[server_args.index("--host") + 1], "127.0.0.1")
+        self.assertEqual(server_args[server_args.index("--model") + 1], str(local_model))
+        server = app.server_proc
+        app.apply_server_probe(server, True)
+        self.assertTrue(app.server_ready)
+        self.assertIn("ready", app.server_status.get_text())
+        app.open_chat()
+        self.assertEqual(launches[-1], ["xdg-open", "http://127.0.0.1:8080"])
+        app.stop_server()
+        self.assertTrue(server.terminated)
+        if getattr(app, "server_log_handle", None):
+            app.server_log_handle.close()
+        app.quit()
+
+    def test_control_center_launcher_buttons_forward_commands(self):
+        ns = load_tool("darth-control-center")
+        ns["run"] = lambda args: "vpn:wireguard" if args and args[0] == "nmcli" else "active"
+        ns["firewall_rules_status"] = lambda: "Darth ruleset loaded"
+        launched = []
+        app = start_app(ns, "ControlCenter")
+        app.open_app = lambda command: launched.append(list(command))
+        win = app.get_active_window()
+        all_buttons = buttons(win)
+        self.assertGreaterEqual(len(all_buttons), 19)
+        for button in all_buttons:
+            button.emit("clicked")
+        self.assertGreaterEqual(len(launched), 18)
+        flattened = [" ".join(command) for command in launched]
+        for expected in ("virt-manager", "nm-connection-editor", "darth-notes",
+                         "darth-proxy", "darth-ai-manager", "darth-settings",
+                         "darth-watchtower", "darth-driver-manager", "darth-store",
+                         "darth-guardian", "darth-sentinel", "darth-recovery",
+                         "darth-privacy", "darth-lockdown", "darth-redlab"):
+            self.assertTrue(any(expected in command for command in flattened), expected)
+        app.quit()
+
+    def test_driver_manager_refresh_runs_all_inventory_checks(self):
+        ns = load_tool("darth-driver-manager")
+        calls = []
+        ns["run"] = lambda args: calls.append(list(args)) or "fixture: " + args[0]
+        app = start_app(ns, "App")
+        self.assertEqual(len(calls), 6)
+        report = next(w for w in widgets(app.get_active_window()) if isinstance(w, Gtk.TextView))
+        initial = report.get_buffer().get_text(report.get_buffer().get_start_iter(), report.get_buffer().get_end_iter(), True)
+        for heading in ("PCI DEVICES", "USB DEVICES", "NETWORK", "GRAPHICS", "FIRMWARE ERRORS", "BLOCK DEVICES"):
+            self.assertIn(heading, initial)
+        find_button(app.get_active_window(), "Refresh hardware inventory").emit("clicked")
+        self.assertEqual(len(calls), 12)
+        self.assertTrue(all(call for call in calls))
+        app.quit()
+
+    def test_notes_utf8_save_open_and_document_state(self):
+        ns = load_tool("darth-notes")
+        app = start_app(ns, "Notes")
+        target = Path(self.temp.name) / "notes-λ.txt"
+        app.buffer.set_text("Darth Linux notes\nUnicode: café ✓\n")
+        self.assertTrue(app.dirty)
+        app.write_file(target)
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_text(encoding="utf-8"), "Darth Linux notes\nUnicode: café ✓\n")
+        self.assertFalse(app.dirty)
+        self.assertIn(target.name, app.window.get_title())
+
+        app.buffer.set_text("unsaved replacement")
+        self.assertTrue(app.dirty)
+
+        class File:
+            def get_path(self):
+                return str(target)
+
+        class Chooser:
+            def get_file(self):
+                return File()
+            def destroy(self):
+                self.destroyed = True
+
+        chooser = Chooser()
+        app.open_response(chooser, Gtk.ResponseType.ACCEPT)
+        self.assertEqual(app.buffer.get_text(app.buffer.get_start_iter(), app.buffer.get_end_iter(), True),
+                         "Darth Linux notes\nUnicode: café ✓\n")
+        self.assertFalse(app.dirty)
+        self.assertEqual(app.path, target)
+        self.assertTrue(chooser.destroyed)
+        app.new_file()
+        self.assertIsNone(app.path)
+        self.assertFalse(app.dirty)
+        app.quit()
+
+    def test_proxy_profile_validation_persistence_test_and_firefox_config(self):
+        ns = load_tool("darth-proxy")
+        config_dir = Path(self.temp.name) / "config"
+        config_file = config_dir / "proxy-profiles.json"
+        profile_root = Path(self.temp.name) / "mozilla"
+        ns["CONFIG_DIR"] = config_dir
+        ns["CONFIG_FILE"] = config_file
+        ns["PROFILE_ROOT"] = profile_root
+        curl_inputs = []
+        launches = []
+
+        def fake_run(args, **kwargs):
+            curl_inputs.append((list(args), kwargs.get("input", "")))
+            return result(0, "203.0.113.7\n")
+
+        def fake_popen(args, **kwargs):
+            launches.append(list(args))
+            return FakeProcess(args)
+
+        ns["subprocess"] = subprocess_stub(run=fake_run, popen=fake_popen)
+        app = start_app(ns, "ProxyApp")
+        app.name.set_text("CI Proxy")
+        app.kind.set_selected(0)
+        app.host.set_text("proxy.example.test")
+        app.port.set_text("8000")
+        app.username.set_text("customer-session-{session}")
+        app.password.set_text("secret")
+        app.save_profile()
+        self.assertTrue(config_file.is_file())
+        self.assertEqual(stat.S_IMODE(config_file.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(config_dir.stat().st_mode), 0o700)
+        saved = json.loads(config_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["profiles"][0]["name"], "CI Proxy")
+
+        app.test_proxy()
+        self.assertIn("succeeded", app.status.get_text())
+        self.assertIn("proxy-user =", curl_inputs[0][1])
+        self.assertIn("secret", curl_inputs[0][1])
+
+        app.launch_selected()
+        self.assertIn("Firefox does not accept HTTP proxy credentials", app.status.get_text())
+        self.assertEqual(launches, [])
+
+        app.kind.set_selected(1)
+        app.username.set_text("")
+        app.password.set_text("")
+        app.launch_selected()
+        self.assertEqual(launches[0][0], "firefox")
+        profile_dirs = list(profile_root.glob("darth-proxy-*"))
+        self.assertEqual(len(profile_dirs), 1)
+        user_js = profile_dirs[0] / "user.js"
+        self.assertEqual(stat.S_IMODE(user_js.stat().st_mode), 0o600)
+        prefs = user_js.read_text(encoding="utf-8")
+        self.assertIn("network.proxy.socks_version", prefs)
+        self.assertIn("network.proxy.socks_remote_dns", prefs)
+
+        app.port.set_text("70000")
+        with self.assertRaises(ValueError):
+            app.read_form()
+        app.port.set_text("8000")
+        app.profile_select.set_selected(1)
+        app.delete_profile()
+        self.assertEqual(app.data["profiles"], [])
+        self.assertEqual(json.loads(config_file.read_text(encoding="utf-8"))["profiles"], [])
+        app.quit()
+
+    def test_settings_update_flow_is_previewed_and_commands_are_scoped(self):
+        ns = load_tool("darth-settings")
+        calls = []
+        popens = []
+
+        def fake_run(args, **kwargs):
+            args = list(args)
+            calls.append(args)
+            if args[0] == "checkupdates":
+                return result(0, "linux 6.1 -> 6.2\nmesa 24.0 -> 24.1\n")
+            if args[0] == "flatpak":
+                return result(0, "Flatpak update simulation complete\n")
+            return result(0, "simulated transaction complete\n")
+
+        def fake_popen(args, **kwargs):
+            popens.append(list(args))
+            return FakeProcess(args)
+
+        ns["shutil"] = SimpleNamespace(which=lambda name: "/fake/" + name if name in ("checkupdates", "flatpak", "pkexec") else None)
+        ns["subprocess"] = subprocess_stub(run=fake_run, popen=fake_popen)
+        launched = []
+        ns["launch"] = lambda args: launched.append(list(args)) or True
+        app = start_app(ns, "DarthSettings")
+        win = app.get_active_window()
+
+        check = find_button(win, "Check for updates")
+        install = find_button(win, "Install system updates")
+        flatpak = find_button(win, "Update Flatpak apps")
+        self.assertFalse(install.get_sensitive())
+        check.emit("clicked")
+        self.assertTrue(install.get_sensitive())
+        self.assertIn("2 system package update(s)", next(w for w in widgets(win) if isinstance(w, Gtk.Label) and "system package update(s)" in w.get_text()).get_text())
+
+        install.emit("clicked")
+        self.assertIn(["pkexec", "/usr/bin/pacman", "-Syu", "--noconfirm"], calls)
+        log = self.home / ".local/state/darth-linux/system-update.log"
+        self.assertTrue(log.is_file())
+        self.assertIn("simulated transaction", log.read_text(encoding="utf-8"))
+
+        flatpak.emit("clicked")
+        self.assertIn(["flatpak", "update", "--user", "--assumeyes", "--noninteractive"], calls)
+        app.do_launch(["fixture-launcher", "--safe-arg"])
+        self.assertIn(["fixture-launcher", "--safe-arg"], popens)
+        self.assertTrue(len(buttons(win)) >= 20)
+        app.quit()
+
+    def test_store_search_filters_repositories_and_install_requires_confirmation(self):
+        ns = load_tool("darth-store")
+        calls = []
+
+        def fake_run(args, **kwargs):
+            args = list(args)
+            calls.append(args)
+            if args[:2] == ["pacman", "-Ss"]:
+                return result(0, "extra/firefox 130.0-1 [installed]\n    Fast browser\ncore/linux 6.10-1\n    Linux kernel\nchaotic-aur/unsafe 1.0-1\n    Third-party package\n")
+            if args[:2] == ["flatpak", "remotes"]:
+                return result(0, "flathub\n")
+            return result(0, "simulated package operation\n")
+
+        ns["subprocess"] = subprocess_stub(run=fake_run)
+        ns["shutil_which"] = lambda name: "/fake/" + name
+        app = start_app(ns, "Store")
+
+        app.entry.set_text("browser")
+        app.search()
+        self.assertIn("2 matching apps/packages", app.status.get_text())
+        flattened = " ".join(
+            w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label)
+        )
+        self.assertIn("firefox", flattened)
+        self.assertIn("linux", flattened)
+        self.assertNotIn("unsafe", flattened)
+
+        before = len(calls)
+        app.confirm_install("extra/vim", "Vim")
+        DIALOGS[-1].respond(Gtk.ResponseType.NO)
+        self.assertEqual(len(calls), before, "Declining install must not execute package-manager commands.")
+
+        app.confirm_install("extra/vim", "Vim")
+        DIALOGS[-1].respond(Gtk.ResponseType.YES)
+        self.assertIn(["pkexec", "pacman", "-S", "--needed", "--", "extra/vim"], calls)
+
+        app.confirm_flatpak("Firefox", "org.mozilla.firefox")
+        DIALOGS[-1].respond(Gtk.ResponseType.YES)
+        self.assertIn(["flatpak", "install", "--user", "--noninteractive", "flathub", "org.mozilla.firefox"], calls)
+        self.assertFalse(app.busy)
+        app.quit()
+
+    def test_watchtower_metrics_theme_and_private_csv_export(self):
+        ns = load_tool("darth-watchtower")
+        sample = {
+            "CPU": "12.5%",
+            "Memory": "1024 / 8192 MiB",
+            "Disk": "45.0% used (100 GiB free)",
+            "Network": "RX 1.0 MiB total · TX 2.0 MiB total",
+            "Firewall service": "active",
+            "Darth firewall rules": "loaded",
+            "ClamAV daemon": "inactive",
+            "Kernel": "6.10-test",
+        }
+        ns["metrics"] = lambda: dict(sample)
+        app = start_app(ns, "App")
+        self.assertEqual(app.values, sample)
+        for key, value in sample.items():
+            self.assertEqual(app.labels[key].get_text(), value)
+        app.theme.set_selected(1)
+        app.style()
+        app.export()
+        exports = list(self.home.glob("darth-watchtower-*.csv"))
+        self.assertEqual(len(exports), 1)
+        self.assertEqual(stat.S_IMODE(exports[0].stat().st_mode), 0o600)
+        with exports[0].open(newline="", encoding="utf-8") as stream:
+            rows = list(csv.reader(stream))
+        self.assertEqual(rows[0], ["metric", "value", "captured_local"])
+        self.assertIn(["Kernel", "6.10-test", rows[1][2]], rows)
+        self.assertTrue(any(d.message == "Report exported" for d in DIALOGS))
+        app.quit()
+
+
+if __name__ == "__main__":
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(GtkBehaviorTests)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    raise SystemExit(0 if result.wasSuccessful() else 1)

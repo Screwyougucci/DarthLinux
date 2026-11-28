@@ -54,6 +54,7 @@ jobs:
               pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus clamav nmap
               python tools/check-apps.py
               python tools/test-apps.py
+              xvfb-run -a dbus-run-session -- python tools/test-gui-behavior.py
               python tools/test-os-profile.py
               python tools/test-clamav-integration.py
               python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py
