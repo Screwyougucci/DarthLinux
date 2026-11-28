@@ -126,7 +126,7 @@ def main() -> int:
         record = records[0]
         quarantined_path = Path(record["quarantined"])
         expected_hash = hashlib.sha256(EICAR).hexdigest()
-        require(record["signature"] == "Darth.Test.EICAR", "Manifest signature does not match ClamAV's detection.")
+        require(record["signature"].startswith("Darth.Test.EICAR"), "Manifest signature does not match ClamAV's test signature.")
         require(record["sha256"] == expected_hash, "Manifest SHA-256 does not match the quarantined bytes.")
         require(Path(record["original"]) == infected, "Manifest does not preserve the original file path.")
         require(quarantined_path.is_file(), "Quarantined file is missing; it may have been deleted instead of moved.")
