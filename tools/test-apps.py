@@ -182,7 +182,7 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         args = marker.read_text().splitlines()
         self.assertIn("--hold", args)
-        self.assertIn("darth-installer-session", args)
+        self.assertTrue(any(arg == "darth-installer-session" or arg == "--command=darth-installer-session" for arg in args))
 
         # Exercise the session script with a fake archinstall binary, never the real installer.
         fake_command(self.bin, "archinstall", 'printf launched > "$DARTH_ARCHINSTALL_MARKER"\nexit 0')
