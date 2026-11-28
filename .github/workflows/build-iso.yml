@@ -2,6 +2,18 @@ name: Build Darth Linux ISO
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "build.sh"
+      - "VERSION"
+      - "README.md"
+      - "docs/**"
+      - "profiles/**"
+      - "tools/**"
+      - "packaging/**"
+      - "scripts/**"
+      - ".github/workflows/build-iso.yml"
   push:
     branches: [main]
     paths:
