@@ -204,7 +204,7 @@ for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/sk
 
 panel = PROFILE / "etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 panel_text = panel.read_text(encoding="utf-8")
-for token in ('value="42"', 'value="22"', 'value="DARTH"', "darth-linux", "%a %d %b"):
+for token in ('value="44"', 'value="24"', 'value="COMMAND"', "darth-linux", "%a %d %b"):
     if token not in panel_text:
         sys.exit(f"Darth panel design regression: missing {token}")
 if (ROOT / "mobile/ipod-touch-7").exists():
