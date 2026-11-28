@@ -185,5 +185,6 @@ class ControlCenter(Gtk.Application):
             dialog.set_detail(str(exc))
             dialog.show(self.get_active_window())
 
-app = ControlCenter()
-app.run(None)
+if __name__ == "__main__":
+    app = ControlCenter()
+    app.run(None)
