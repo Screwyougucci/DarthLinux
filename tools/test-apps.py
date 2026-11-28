@@ -112,10 +112,9 @@ class DarthFunctionalTests(unittest.TestCase):
 
         calls = self.root / "guardian-calls.txt"
         fake_command(self.bin, "systemctl",
-            'printf "systemctl %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"\\n'
-            'if [ "$1" = "is-active" ]; then exit 1; fi\\nexit 0')
+            'printf "systemctl %s\\\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; if [ "$1" = "is-active" ]; then exit 1; fi; exit 0')
         fake_command(self.bin, "nft",
-            'printf "nft %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"\\nexit 0')
+            'printf "nft %s\\\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; exit 0')
 
         enable = run([TOOLS / "darth-guardian", "enable"],
             input_text="ENABLE FIREWALL\\n",
