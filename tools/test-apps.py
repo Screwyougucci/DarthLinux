@@ -106,6 +106,44 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertTrue(manifest.is_file())
         self.assertIn("Eicar-Test-Signature", manifest.read_text(encoding="utf-8"))
 
+    def test_guardian_enable_and_disable_are_confirmed_and_scoped(self):
+        if os.geteuid() != 0:
+            self.skipTest("Guardian enable/disable integration test requires root in the isolated CI container.")
+
+        calls = self.root / "guardian-calls.txt"
+        fake_command(self.bin, "systemctl",
+            'printf "systemctl %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"\\n'
+            'if [ "$1" = "is-active" ]; then exit 1; fi\\nexit 0')
+        fake_command(self.bin, "nft",
+            'printf "nft %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"\\nexit 0')
+
+        enable = run([TOOLS / "darth-guardian", "enable"],
+            input_text="ENABLE FIREWALL\\n",
+            env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
+        self.assertEqual(enable.returncode, 0, enable.stdout + enable.stderr)
+        enabled_calls = calls.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(enabled_calls, [
+            "systemctl enable nftables",
+            "systemctl is-active --quiet nftables",
+            "systemctl start nftables",
+        ])
+
+        calls.write_text("", encoding="utf-8")
+        disable = run([TOOLS / "darth-guardian", "disable"],
+            input_text="DISABLE FIREWALL\\n",
+            env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
+        self.assertEqual(disable.returncode, 0, disable.stdout + disable.stderr)
+        self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
+            ["nft destroy table inet darth_filter"])
+
+        calls.write_text("", encoding="utf-8")
+        cancelled = run([TOOLS / "darth-guardian", "disable"],
+            input_text="NO\\n",
+            env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
+        self.assertNotEqual(cancelled.returncode, 0)
+        self.assertEqual(calls.read_text(encoding="utf-8"), "",
+            "Cancelled firewall change must not invoke nft or systemctl.")
+
     def test_guardian_status_reports_darth_table(self):
         fake_command(self.bin, "nft", 'printf "table inet darth_filter { }\\n"\nexit 0')
         fake_command(self.bin, "systemctl", 'printf "active\\n"\nexit 0')
