@@ -544,7 +544,9 @@ class GtkBehaviorTests(unittest.TestCase):
 
         app.confirm_flatpak("Firefox", "org.mozilla.firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
-        self.assertIn(["flatpak", "install", "--user", "--noninteractive", "flathub", "org.mozilla.firefox"], calls)
+        self.assertIn(["flatpak", "install", "--user", "--noninteractive", "--assumeyes",
+                       "flathub", "org.mozilla.firefox"], calls)
+        self.assertIn("Installed and verified Firefox", app.status.get_text())
         self.assertFalse(app.busy)
         app.quit()
 
