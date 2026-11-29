@@ -28,11 +28,20 @@ def fail(message, code=1):
     print(message, file=sys.stderr)
     raise SystemExit(code)
 
-def append_record(record):
+def ensure_quarantine():
     quarantine.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if quarantine.is_symlink() or not quarantine.is_dir():
+        fail("Quarantine path must be a real directory, not a symlink.")
     os.chmod(quarantine, 0o700)
-    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+
+
+def append_record(record):
+    ensure_quarantine()
+    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_APPEND |
+                 getattr(os, "O_NOFOLLOW", 0), 0o600)
     with os.fdopen(fd, "a", encoding="utf-8") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            fail("Quarantine manifest is not a regular file.")
         stream.write(json.dumps(record, sort_keys=True) + "\n")
         stream.flush()
         os.fsync(stream.fileno())
@@ -80,8 +89,8 @@ def move_to_quarantine(source, destination, expected_stat, expected_hash):
         raise
 
 if args.restore:
-    if not manifest.is_file():
-        fail("No quarantine manifest exists.")
+    if quarantine.is_symlink() or not quarantine.is_dir() or manifest.is_symlink() or not manifest.is_file():
+        fail("No safe quarantine manifest exists.")
     records = []
     try:
         for line in manifest.read_text(encoding="utf-8").splitlines():
@@ -194,8 +203,7 @@ except (EOFError, KeyboardInterrupt):
 if confirmation != "QUARANTINE FILES":
     fail("Cancelled; no files were moved.", 1)
 
-quarantine.mkdir(parents=True, exist_ok=True, mode=0o700)
-os.chmod(quarantine, 0o700)
+ensure_quarantine()
 for raw_path, signature in detections:
     source = Path(raw_path)
     try:
@@ -217,7 +225,7 @@ for raw_path, signature in detections:
             print(f"Skipped changed or symlink path: {source}")
             continue
         destination = quarantine / f"{digest}-{source.name}"
-        if destination.exists():
+        if destination.exists() or destination.is_symlink():
             destination = quarantine / f"{digest}-{time.time_ns()}-{source.name}"
         # Write a durable intent first. If interrupted after the move, this lets
         # recovery tooling identify a pending move rather than losing provenance.
