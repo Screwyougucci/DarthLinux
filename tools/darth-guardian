@@ -46,8 +46,12 @@ case "$action" in
     echo "This removes only Darth's firewall table for this boot."
     read -r -p "Type DISABLE FIREWALL: " confirm
     [[ "$confirm" == "DISABLE FIREWALL" ]] || { echo "Cancelled."; exit 1; }
-    nft destroy table inet darth_filter
-    echo "Darth firewall table removed. Other firewall tables and nftables.service were left untouched."
+    if nft list table inet darth_filter >/dev/null 2>&1; then
+      nft destroy table inet darth_filter
+      echo "Darth firewall table removed. Other firewall tables and nftables.service were left untouched."
+    else
+      echo "Darth firewall table is already absent; nothing changed."
+    fi
     ;;
   *)
     usage
