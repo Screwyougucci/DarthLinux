@@ -286,17 +286,48 @@ class GtkBehaviorTests(unittest.TestCase):
         app.download_model()
         self.assertEqual(launches[0][0:3], ["hf", "download", "bartowski/Qwen2.5-3B-Instruct-GGUF"])
         self.assertTrue(app.cancel_button.get_sensitive())
+        downloaded_model = (model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF" /
+                            "Qwen2.5-3B-Instruct-Q4_K_M.gguf")
+        downloaded_model.parent.mkdir(parents=True, exist_ok=True)
+        downloaded_model.write_bytes(b"GGUF test model header")
         app.download_proc.returncode = 0
         app.poll_download()
-        self.assertIn("Download completed", app.status.get_text())
+        self.assertIn("Download completed and GGUF header verified", app.status.get_text())
+        self.assertIn(str(downloaded_model), app.models)
+
+        before = len(launches)
+        app.download_model()
+        self.assertEqual(len(launches), before, "An existing model must not be overwritten.")
+        self.assertIn("already exists", app.status.get_text())
+
+        corrupt_model = model_dir / "corrupt.gguf"
+        corrupt_model.write_bytes(b"not a model")
+        app.refresh_models()
+        self.assertNotIn(str(corrupt_model), app.models)
+
+        app.filename.set_text("cancelled.gguf")
+        app.download_model()
+        cancelled_proc = app.download_proc
+        app.cancel_download()
+        self.assertTrue(cancelled_proc.terminated)
+        cancelled_proc.returncode = -15
+        app.poll_download()
+        self.assertIn("Download cancelled", app.status.get_text())
+        self.assertIsNone(app.download_target)
 
         local_repo = model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF"
         local_repo.mkdir(parents=True, exist_ok=True)
         local_model = local_repo / "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
-        local_model.write_bytes(b"test GGUF placeholder")
+        local_model.write_bytes(b"GGUF test model header")
         app.refresh_models()
         self.assertIn(str(local_model), app.models)
 
+        ns["port_is_available"] = lambda: False
+        before = len(launches)
+        app.run_model()
+        self.assertIn("port 8080 is already in use", app.status.get_text())
+        self.assertEqual(len(launches), before)
+        ns["port_is_available"] = lambda: True
         app.run_model()
         server_args = launches[-1]
         self.assertIn("--host", server_args)
