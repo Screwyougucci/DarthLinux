@@ -78,6 +78,35 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(restore.returncode, 0, restore.stdout + restore.stderr)
         self.assertEqual((destination / "source" / "hello.txt").read_text(encoding="utf-8"), "Darth recovery test\n")
 
+    def test_recovery_backup_never_overwrites_existing_archive(self):
+        source = self.root / "backup-source"
+        source.mkdir()
+        (source / "file.txt").write_text("new backup", encoding="utf-8")
+        archive = self.root / "existing.tar.gz"
+        archive.write_bytes(b"keep existing bytes")
+        result = run([TOOLS / "darth-recovery", "backup", source, archive], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(archive.read_bytes(), b"keep existing bytes")
+        self.assertEqual(list(self.root.glob(".existing.tar.gz.*.partial")), [])
+
+    def test_recovery_rejects_symlink_pivot_archive(self):
+        import io
+        archive = self.root / "symlink-pivot.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            link = tarfile.TarInfo("pivot")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "../outside"
+            tf.addfile(link)
+            info = tarfile.TarInfo("pivot/escaped.txt")
+            payload = b"must not escape"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "pivot-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "outside" / "escaped.txt").exists())
+
     def test_recovery_rejects_archive_path_traversal(self):
         import io
         archive = self.root / "unsafe.tar.gz"
