@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Darth Store: curated open-source apps plus official Arch repository search."""
+"""Darth Store: official open-source packages, curated Flathub apps, and read-only AUR discovery."""
 import json
 import os
 import re
@@ -76,7 +76,7 @@ FLATPAK_CATALOG = [
 
 PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._+:-]{0,127}$")
 PACKAGE_TARGET_RE = re.compile(r"^(?:[A-Za-z0-9_-]+/)?[A-Za-z0-9][A-Za-z0-9@._+:-]{0,127}$")
-FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+){2,}$")
+FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$")
 SEARCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+:-]{0,79}$")
 OFFICIAL_REPOSITORIES = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
 AUR_RPC_URL = "https://aur.archlinux.org/rpc/v5/search/"
@@ -284,6 +284,47 @@ class Store(Gtk.Application):
             })
         return results[:50]
 
+    @staticmethod
+    def is_open_source_license(license_text):
+        """Conservative filter: unknown/custom or non-software licenses are not advertised as open source."""
+        tokens = re.findall(r"[A-Za-z0-9.+_-]+", license_text or "")
+        if not tokens:
+            return False
+        prefixes = (
+            "0bsd", "agpl", "apache", "artistic", "bsd", "bsl", "cc0",
+            "cddl", "epl", "gpl", "isc", "lgpl", "mit", "mpl", "ofl",
+            "openssl", "psf", "python", "ruby", "zlib", "unlicense", "wtfpl",
+        )
+        ignored = {"and", "or", "with"}
+        return all(token.lower() in ignored or token.lower().startswith(prefixes)
+                   for token in tokens)
+
+    def official_package_licenses(self, matches):
+        """Read the license field from Pacman's local sync database metadata."""
+        if not matches:
+            return {}
+        targets = [repository + "/" + package for repository, package, *_ in matches]
+        result = subprocess.run(
+            ["pacman", "-Si", "--", *targets], text=True,
+            capture_output=True, timeout=120, check=False
+        )
+        if result.returncode:
+            raise RuntimeError("Could not read official package license metadata: " +
+                               (result.stderr or result.stdout)[-5000:])
+        licenses = {}
+        for chunk in re.split(r"\n\s*\n", result.stdout.strip()):
+            fields = {}
+            for line in chunk.splitlines():
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    fields[key.strip()] = value.strip()
+            repository = fields.get("Repository")
+            package = fields.get("Name")
+            license_text = fields.get("Licenses", "")
+            if repository and package and self.is_open_source_license(license_text):
+                licenses[(repository, package)] = license_text
+        return licenses
+
     def search(self, *_):
         query = self.entry.get_text().strip()
         if not query or not SEARCH_RE.fullmatch(query):
@@ -297,7 +338,7 @@ class Store(Gtk.Application):
         if source == 1:
             self.set_status("Searching AUR community metadata. No build scripts will be run…")
         else:
-            self.set_status("Searching official Arch repositories by name and description…")
+            self.set_status("Searching official Arch repositories and checking package licenses…")
 
         def worker():
             try:
@@ -310,19 +351,25 @@ class Store(Gtk.Application):
                     capture_output=True, timeout=120, check=False
                 )
                 if result.returncode not in (0, 1):
-                    error = "Official repository search failed.\\n" + (result.stderr or result.stdout)[-8000:]
+                    error = "Official repository search failed.\n" + (result.stderr or result.stdout)[-8000:]
                     matches = []
                 else:
-                    matches = []
+                    candidates = []
                     lines = result.stdout.splitlines()
-                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\\s+(\\S+)(?:\\s+\\[installed\\])?$")
+                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\s+(\S+)(?:\s+\[installed\])?$")
                     for index, line in enumerate(lines):
                         match = header_re.fullmatch(line.strip())
                         if not match or match.group(1) not in OFFICIAL_REPOSITORIES:
                             continue
                         description = lines[index + 1].strip() if index + 1 < len(lines) else ""
                         repository, package, version = match.groups()
-                        matches.append((repository, package, version, description))
+                        candidates.append((repository, package, version, description))
+                    license_map = self.official_package_licenses(candidates)
+                    matches = [
+                        (repository, package, version, description, license_map[(repository, package)])
+                        for repository, package, version, description in candidates
+                        if (repository, package) in license_map
+                    ]
                     error = ""
                 GLib.idle_add(self.display_search_results, query, matches[:150], error)
             except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
@@ -372,7 +419,7 @@ class Store(Gtk.Application):
             if item["out_of_date"]:
                 summary += " · marked out of date"
             if item["description"]:
-                summary += "\\n" + item["description"]
+                summary += "\n" + item["description"]
             label = Gtk.Label(label=summary)
             label.set_xalign(0)
             label.set_wrap(True)
@@ -401,8 +448,8 @@ class Store(Gtk.Application):
         elif not matches:
             self.set_status("No matches found in the official repositories. Try a shorter or different search.")
         else:
-            self.set_status(f"{len(matches)} matching apps/packages shown (up to 150). Review dependencies before installing.")
-            for repository, package, version, description in matches:
+            self.set_status(f"{len(matches)} packages with recognized open-source licenses shown (up to 150). Unknown/custom licenses are hidden.")
+            for repository, package, version, description, license_text in matches:
                 row = Gtk.Box(spacing=10)
                 details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 details.set_hexpand(True)
@@ -410,7 +457,10 @@ class Store(Gtk.Application):
                 name.set_xalign(0)
                 name.add_css_class("heading")
                 details.append(name)
-                summary = Gtk.Label(label=f"{repository} · {version}" + (f" · {description}" if description else ""))
+                summary_text = f"{repository} · {version} · Open-source license: {license_text}"
+                if description:
+                    summary_text += " · " + description
+                summary = Gtk.Label(label=summary_text)
                 summary.set_xalign(0)
                 summary.set_wrap(True)
                 summary.add_css_class("dim-label")
@@ -451,7 +501,7 @@ class Store(Gtk.Application):
                     )
                     if result.returncode == 0:
                         for line in result.stdout.splitlines():
-                            fields = line.split("\\t")
+                            fields = line.split("\t")
                             if len(fields) < 2:
                                 fields = line.split(None, 2)
                             if len(fields) >= 2 and FLATPAK_ID_RE.fullmatch(fields[0]):
@@ -601,7 +651,7 @@ class Store(Gtk.Application):
             buttons=Gtk.ButtonsType.YES_NO, text=f"Remove {name}?"
         )
         dialog.set_secondary_text(
-            f"Flatpak application: {app_id}\\nThis removes the app from your user installation. "
+            f"Flatpak application: {app_id}\nThis removes the app from your user installation. "
             "User app data is not deleted by this command."
         )
 
@@ -706,12 +756,12 @@ class Store(Gtk.Application):
 
         def worker():
             try:
-                preview = subprocess.run(
+        preview = "\n".join(dependencies)
                     ["pacman", "-Sp", "--print-format", "%r/%n %v", "--", package],
                     text=True, capture_output=True, timeout=120, check=False
                 )
                 if preview.returncode:
-                    message = "Could not resolve the installation transaction.\\n" + (
+                    message = "Could not resolve the installation transaction.\n" + (
                         preview.stderr or preview.stdout
                     )[-5000:]
                     GLib.idle_add(self.finish_operation, message)
@@ -735,11 +785,11 @@ class Store(Gtk.Application):
             transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.YES_NO, text=f"Install {display_name}?"
         )
-        preview = "\\n".join(dependencies)
+        preview = "\n".join(dependencies)
         if total > len(dependencies):
-            preview += f"\\n… and {total - len(dependencies)} more package(s)"
+            preview += f"\n… and {total - len(dependencies)} more package(s)"
         dialog.set_secondary_text(
-            f"Pacman dependency preview ({total} package row(s)):\\n{preview}\\n\\n"
+            f"Pacman dependency preview ({total} package row(s)):\n{preview}\n\n"
             "Review the package names above. Pacman will resolve and install the required dependencies. "
             "The confirmed transaction is run non-interactively after this approval."
         )
