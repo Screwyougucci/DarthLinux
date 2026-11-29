@@ -1,18 +1,68 @@
 #!/usr/bin/env python3
-"""Darth Scope Scan: bounded Nmap host discovery for authorized private labs."""
-import argparse,ipaddress,shutil,subprocess,sys
-p=argparse.ArgumentParser(description="Host discovery for an explicitly authorized private lab network.")
-p.add_argument("cidr",nargs="?",help="Private IPv4 range no larger than /24, e.g. 192.168.56.0/24")
-a=p.parse_args()
-if a.cidr is None:
- if not sys.stdin.isatty(): p.error("cidr is required when not running interactively")
- a.cidr=input("Private lab CIDR (maximum /24): ").strip()
-try: net=ipaddress.ip_network(a.cidr,strict=False)
-except ValueError as e: sys.exit(f"Invalid network: {e}")
-if not isinstance(net,ipaddress.IPv4Network) or not net.is_private: sys.exit("Blocked: only private IPv4 ranges are accepted.")
-if net.num_addresses>256: sys.exit("Blocked: range exceeds /24. Narrow the target scope.")
-if not shutil.which("nmap"): sys.exit("Nmap is not installed.")
-print(f"Target scope: {net}\nMode: host discovery only (no port scan or exploit checks).")
-if input("Type I HAVE PERMISSION to confirm authorization: ").strip()!="I HAVE PERMISSION": sys.exit("Cancelled.")
-try: subprocess.run(["nmap","-sn","-n",str(net)],check=False)
-except KeyboardInterrupt: sys.exit("\nCancelled by user.")
+"""Bounded Nmap host discovery for an explicitly authorized private IPv4 lab."""
+import argparse
+import ipaddress
+import shutil
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(
+    description="Host discovery for an authorized private lab (no port scan or exploitation)."
+)
+parser.add_argument("cidr", nargs="?", help="Private IPv4 range no larger than /24")
+parser.add_argument("--timeout", type=int, default=180, help="Maximum Nmap runtime in seconds")
+args = parser.parse_args()
+
+if args.timeout < 1:
+    parser.error("--timeout must be at least one second")
+if args.cidr is None:
+    if not sys.stdin.isatty():
+        parser.error("cidr is required when not running interactively")
+    try:
+        args.cidr = input("Private lab CIDR (maximum /24): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("Cancelled.", file=sys.stderr)
+        raise SystemExit(130)
+try:
+    network = ipaddress.ip_network(args.cidr, strict=False)
+except ValueError as exc:
+    parser.error(f"invalid network: {exc}")
+if not isinstance(network, ipaddress.IPv4Network) or not network.is_private:
+    parser.error("blocked: only private IPv4 ranges are accepted")
+if network.num_addresses > 256:
+    parser.error("blocked: range exceeds /24; narrow the target scope")
+nmap = shutil.which("nmap")
+if not nmap:
+    parser.error("Nmap is not installed")
+
+print(f"Target scope: {network}")
+print("Mode: host discovery only (-sn); no port scan or exploit checks.")
+try:
+    confirmation = input("Type I HAVE PERMISSION to confirm authorization: ").strip()
+except (EOFError, KeyboardInterrupt):
+    print("Cancelled; no scan was started.", file=sys.stderr)
+    raise SystemExit(130)
+if confirmation != "I HAVE PERMISSION":
+    print("Cancelled; no scan was started.", file=sys.stderr)
+    raise SystemExit(1)
+
+try:
+    result = subprocess.run(
+        [nmap, "-sn", "-n", str(network)],
+        check=False,
+        timeout=args.timeout,
+    )
+except subprocess.TimeoutExpired:
+    print(f"Nmap timed out after {args.timeout} seconds.", file=sys.stderr)
+    raise SystemExit(124)
+except KeyboardInterrupt:
+    print("\nScan interrupted by user.", file=sys.stderr)
+    raise SystemExit(130)
+except OSError as exc:
+    print(f"Could not execute Nmap: {exc}", file=sys.stderr)
+    raise SystemExit(127)
+
+if result.returncode != 0:
+    print(f"Nmap failed with exit code {result.returncode}.", file=sys.stderr)
+    raise SystemExit(result.returncode if result.returncode > 0 else 1)
+print("Host discovery completed successfully.")
