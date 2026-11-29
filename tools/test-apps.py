@@ -364,7 +364,7 @@ class DarthFunctionalTests(unittest.TestCase):
             'printf "%s: Eicar-Test-Signature FOUND\\n" "$DARTH_TEST_TARGET"; exit 1')
         env = {**self.env, "DARTH_TEST_TARGET": str(target)}
         moved = run([TOOLS / "darth-sentinel", target, "--quarantine"],
-                    input_text="QUARANTINE FILES\\n", env=env)
+                    input_text="QUARANTINE FILES\n", env=env)
         self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
         self.assertFalse(target.exists())
         quarantine = self.home / ".local/share/darth/quarantine"
@@ -373,7 +373,7 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(restored.returncode, 0, restored.stdout + restored.stderr)
         self.assertEqual(target.read_text(encoding="utf-8"), "harmless reversible fixture")
         moved_again = run([TOOLS / "darth-sentinel", target, "--quarantine"],
-                          input_text="QUARANTINE FILES\\n", env=env)
+                          input_text="QUARANTINE FILES\n", env=env)
         self.assertEqual(moved_again.returncode, 0, moved_again.stdout + moved_again.stderr)
         target.write_text("do not overwrite", encoding="utf-8")
         stored2 = next(p for p in quarantine.iterdir() if p.name != "manifest.jsonl")
@@ -384,14 +384,14 @@ class DarthFunctionalTests(unittest.TestCase):
     def test_scope_scan_propagates_nmap_failure(self):
         fake_command(self.bin, "nmap", "exit 7")
         result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24"],
-                     input_text="I HAVE PERMISSION\\n", env=self.env)
+                     input_text="I HAVE PERMISSION\n", env=self.env)
         self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
         self.assertIn("Nmap failed", result.stderr)
 
     def test_scope_scan_timeout_is_reported(self):
         fake_command(self.bin, "nmap", "sleep 5; exit 0")
         result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "1"],
-                     input_text="I HAVE PERMISSION\\n", env=self.env, timeout=4)
+                     input_text="I HAVE PERMISSION\n", env=self.env, timeout=4)
         self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
         self.assertIn("timed out", result.stderr.lower())
 
