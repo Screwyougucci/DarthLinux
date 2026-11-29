@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Darth Store: curated open-source apps plus official Arch repository search."""
+import json
+import os
 import re
 import subprocess
 import threading
+import urllib.parse
+import urllib.request
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -71,8 +75,11 @@ FLATPAK_CATALOG = [
 ]
 
 PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._+:-]{0,127}$")
+PACKAGE_TARGET_RE = re.compile(r"^(?:[A-Za-z0-9_-]+/)?[A-Za-z0-9][A-Za-z0-9@._+:-]{0,127}$")
+FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+){2,}$")
 SEARCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+:-]{0,79}$")
 OFFICIAL_REPOSITORIES = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
+AUR_RPC_URL = "https://aur.archlinux.org/rpc/v5/search/"
 
 
 class Store(Gtk.Application):
@@ -115,6 +122,13 @@ class Store(Gtk.Application):
         self.entry.set_placeholder_text("Search thousands of apps, games, AI tools and utilities…")
         self.entry.connect("activate", self.search)
         search_row.append(self.entry)
+        self.source_selector = Gtk.DropDown.new_from_strings([
+            "Official Arch repos", "AUR community packages"
+        ])
+        self.source_selector.set_tooltip_text(
+            "AUR entries are community build recipes, not official Arch packages."
+        )
+        search_row.append(self.source_selector)
         search_button = Gtk.Button(label="Search")
         search_button.connect("clicked", self.search)
         search_row.append(search_button)
@@ -242,6 +256,34 @@ class Store(Gtk.Application):
         self.set_status(message)
         return False
 
+    def search_aur(self, query):
+        """Read-only AUR RPC search. No PKGBUILD is downloaded or executed."""
+        encoded = urllib.parse.quote(query, safe="")
+        url = AUR_RPC_URL + encoded + "?by=name-desc"
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "DarthLinuxStore/0.5 (read-only AUR search)",
+                     "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        if payload.get("type") != "search" or not isinstance(payload.get("results"), list):
+            raise RuntimeError(payload.get("error", "The AUR returned an unexpected response."))
+        results = []
+        for item in payload["results"]:
+            name = item.get("Name", "")
+            if not isinstance(name, str) or not PACKAGE_RE.fullmatch(name):
+                continue
+            results.append({
+                "name": name,
+                "version": str(item.get("Version", "unknown")),
+                "description": str(item.get("Description") or ""),
+                "maintainer": str(item.get("Maintainer") or "orphaned"),
+                "votes": int(item.get("NumVotes") or 0),
+                "out_of_date": item.get("OutOfDate") is not None,
+            })
+        return results[:50]
+
     def search(self, *_):
         query = self.entry.get_text().strip()
         if not query or not SEARCH_RE.fullmatch(query):
@@ -250,11 +292,19 @@ class Store(Gtk.Application):
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
             return
+        source = self.source_selector.get_selected()
         self.busy = True
-        self.set_status("Searching official Arch repositories by name and description…")
+        if source == 1:
+            self.set_status("Searching AUR community metadata. No build scripts will be run…")
+        else:
+            self.set_status("Searching official Arch repositories by name and description…")
 
         def worker():
             try:
+                if source == 1:
+                    matches = self.search_aur(query)
+                    GLib.idle_add(self.display_aur_results, query, matches, "")
+                    return
                 result = subprocess.run(
                     ["pacman", "-Ss", re.escape(query)], text=True,
                     capture_output=True, timeout=120, check=False
@@ -265,7 +315,7 @@ class Store(Gtk.Application):
                 else:
                     matches = []
                     lines = result.stdout.splitlines()
-                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\s+(\S+)(?:\s+\[installed\])?$")
+                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\\s+(\\S+)(?:\\s+\\[installed\\])?$")
                     for index, line in enumerate(lines):
                         match = header_re.fullmatch(line.strip())
                         if not match or match.group(1) not in OFFICIAL_REPOSITORIES:
@@ -275,10 +325,65 @@ class Store(Gtk.Application):
                         matches.append((repository, package, version, description))
                     error = ""
                 GLib.idle_add(self.display_search_results, query, matches[:150], error)
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                GLib.idle_add(self.display_search_results, query, [], "Repository search unavailable: " + str(exc))
+            except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
+                callback = self.display_aur_results if source == 1 else self.display_search_results
+                GLib.idle_add(callback, query, [], "Search unavailable: " + str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def display_aur_results(self, query, matches, error):
+        self.busy = False
+        self.clear_results()
+        heading = Gtk.Label(label=f"AUR COMMUNITY SEARCH  //  {query}")
+        heading.set_xalign(0)
+        heading.add_css_class("heading")
+        self.results.append(heading)
+        warning = Gtk.Label(
+            label="Community-submitted PKGBUILDs • not official Arch packages • not thoroughly vetted. "
+                  "License and build scripts are not independently verified. Review the PKGBUILD and project before using."
+        )
+        warning.set_xalign(0)
+        warning.set_wrap(True)
+        warning.add_css_class("warning")
+        self.results.append(warning)
+        back = Gtk.Button(label="Back to app catalog")
+        back.set_halign(Gtk.Align.START)
+        back.connect("clicked", lambda *_: self.show_catalog())
+        self.results.append(back)
+        if error:
+            self.set_status(error)
+            return False
+        if not matches:
+            self.set_status("No AUR matches found. Try a different search.")
+            return False
+        self.set_status(f"{len(matches)} AUR result(s). Browse only: Darth Store does not build or install AUR recipes.")
+        for item in matches:
+            row = Gtk.Box(spacing=10)
+            details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            details.set_hexpand(True)
+            name = Gtk.Label(label=item["name"])
+            name.set_xalign(0)
+            name.add_css_class("heading")
+            details.append(name)
+            summary = (
+                f"AUR community recipe · {item['version']} · {item['votes']} votes · "
+                f"Maintainer: {item['maintainer']}"
+            )
+            if item["out_of_date"]:
+                summary += " · marked out of date"
+            if item["description"]:
+                summary += "\\n" + item["description"]
+            label = Gtk.Label(label=summary)
+            label.set_xalign(0)
+            label.set_wrap(True)
+            label.add_css_class("dim-label")
+            details.append(label)
+            row.append(details)
+            url = "https://aur.archlinux.org/packages/" + urllib.parse.quote(item["name"], safe="")
+            review = Gtk.LinkButton.new_with_label(url, "Review PKGBUILD")
+            row.append(review)
+            self.results.append(row)
+        return False
 
     def display_search_results(self, query, matches, error):
         self.busy = False
@@ -318,7 +423,198 @@ class Store(Gtk.Application):
         return False
 
     def installed(self, *_):
-        self.run_async(["pacman", "-Q"], "Installed packages")
+        if self.busy:
+            self.set_status("Wait for the current package operation to finish.")
+            return
+        self.busy = True
+        self.set_status("Reading installed Pacman and Flatpak applications…")
+
+        def worker():
+            packages, flatpaks, errors = [], [], []
+            try:
+                result = subprocess.run(["pacman", "-Q"], text=True, capture_output=True,
+                                        timeout=60, check=False)
+                if result.returncode:
+                    errors.append("Pacman: " + (result.stderr or result.stdout)[-3000:])
+                else:
+                    for line in result.stdout.splitlines():
+                        fields = line.split(None, 1)
+                        if len(fields) == 2 and PACKAGE_RE.fullmatch(fields[0]):
+                            packages.append((fields[0], fields[1]))
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                errors.append("Pacman: " + str(exc))
+            if shutil_which("flatpak"):
+                try:
+                    result = subprocess.run(
+                        ["flatpak", "list", "--user", "--app", "--columns=application,name,version"],
+                        text=True, capture_output=True, timeout=60, check=False
+                    )
+                    if result.returncode == 0:
+                        for line in result.stdout.splitlines():
+                            fields = line.split("\\t")
+                            if len(fields) < 2:
+                                fields = line.split(None, 2)
+                            if len(fields) >= 2 and FLATPAK_ID_RE.fullmatch(fields[0]):
+                                flatpaks.append((fields[0], fields[1], fields[2] if len(fields) > 2 else ""))
+                    elif result.stderr:
+                        errors.append("Flatpak: " + result.stderr[-2000:])
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    errors.append("Flatpak: " + str(exc))
+            GLib.idle_add(self.display_installed, packages[:200], flatpaks[:200], errors)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def display_installed(self, packages, flatpaks, errors):
+        self.busy = False
+        self.clear_results()
+        heading = Gtk.Label(label="INSTALLED SYSTEM PACKAGES")
+        heading.set_xalign(0)
+        heading.add_css_class("heading")
+        self.results.append(heading)
+        if not packages:
+            empty = Gtk.Label(label="No Pacman packages were returned.")
+            empty.set_xalign(0)
+            self.results.append(empty)
+        for package, version in packages:
+            row = Gtk.Box(spacing=10)
+            details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            details.set_hexpand(True)
+            label = Gtk.Label(label=package)
+            label.set_xalign(0)
+            label.add_css_class("heading")
+            details.append(label)
+            summary = Gtk.Label(label=f"Pacman · {version}")
+            summary.set_xalign(0)
+            summary.add_css_class("dim-label")
+            details.append(summary)
+            row.append(details)
+            launch = Gtk.Button(label="Test launch")
+            launch.set_tooltip_text("Find this package's desktop launcher and ask the desktop to start it.")
+            launch.connect("clicked", lambda _b, p=package: self.test_launch(p))
+            row.append(launch)
+            remove = Gtk.Button(label="Remove…")
+            remove.connect("clicked", lambda _b, p=package: self.confirm_remove(p))
+            row.append(remove)
+            self.results.append(row)
+
+        flat_heading = Gtk.Label(label="INSTALLED FLATPAK APPS")
+        flat_heading.set_xalign(0)
+        flat_heading.add_css_class("heading")
+        self.results.append(flat_heading)
+        for app_id, name, version in flatpaks:
+            row = Gtk.Box(spacing=10)
+            label = Gtk.Label(label=f"{name} · {app_id}" + (f" · {version}" if version else ""))
+            label.set_xalign(0)
+            label.set_hexpand(True)
+            label.set_wrap(True)
+            row.append(label)
+            remove = Gtk.Button(label="Remove…")
+            remove.connect("clicked", lambda _b, a=app_id, n=name: self.confirm_flatpak_remove(n, a))
+            row.append(remove)
+            self.results.append(row)
+        if errors:
+            self.set_status("Installed app list loaded with warnings: " + " | ".join(errors))
+        else:
+            self.set_status(f"Showing {len(packages)} Pacman package(s) and {len(flatpaks)} user Flatpak app(s). "
+                            "Long package lists are capped at 200 per source.")
+        return False
+
+    def launch_desktop_file(self, path):
+        app_info = Gio.DesktopAppInfo.new_from_filename(path)
+        if app_info is None:
+            return False, "The desktop entry could not be read."
+        try:
+            if not app_info.launch([], None):
+                return False, "The desktop environment rejected the launch request."
+            name = app_info.get_name() or path.rsplit("/", 1)[-1]
+            return True, name
+        except (GLib.Error, OSError) as exc:
+            return False, str(exc)
+
+    def test_launch(self, package):
+        if not PACKAGE_RE.fullmatch(package):
+            self.set_status("Invalid installed package name; no launch was attempted.")
+            return
+        try:
+            result = subprocess.run(["pacman", "-Ql", package], text=True,
+                                    capture_output=True, timeout=30, check=False)
+            if result.returncode:
+                self.set_status("Could not inspect installed package files: " +
+                                (result.stderr or result.stdout)[-3000:])
+                return
+            desktop_files = []
+            for line in result.stdout.splitlines():
+                fields = line.split(None, 1)
+                if len(fields) == 2 and fields[1].endswith(".desktop"):
+                    desktop_files.append(fields[1])
+            for path in desktop_files:
+                if not path.startswith("/usr/share/applications/") and not path.startswith("/usr/local/share/applications/"):
+                    continue
+                if not os.path.isfile(path):
+                    continue
+                launched, detail = self.launch_desktop_file(path)
+                if launched:
+                    self.set_status(f"Launch request accepted for {detail}. Check that its window opens; "
+                                    "this tests the desktop launch path, not every app feature.")
+                    return
+            self.set_status("No usable desktop launcher was found for this package. It may be a command-line "
+                            "tool, library, service, or data package; no launch test was claimed.")
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            self.set_status("Launch check failed: " + str(exc))
+
+    def confirm_remove(self, package):
+        if not PACKAGE_RE.fullmatch(package):
+            self.set_status("Invalid package name; no removal was attempted.")
+            return
+        if self.busy:
+            self.set_status("Wait for the current package operation to finish.")
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.YES_NO, text=f"Remove {package}?"
+        )
+        dialog.set_secondary_text(
+            "Pacman will remove only this package. Shared dependencies are not recursively removed, "
+            "and Pacman will refuse the transaction if another installed package requires it."
+        )
+
+        def answer(dlg, response):
+            dlg.destroy()
+            if response == Gtk.ResponseType.YES:
+                self.run_async(
+                    ["pkexec", "pacman", "-R", "--noconfirm", "--", package],
+                    f"Removal requested for {package}."
+                )
+
+        dialog.connect("response", answer)
+        dialog.present()
+
+    def confirm_flatpak_remove(self, name, app_id):
+        if not FLATPAK_ID_RE.fullmatch(app_id):
+            self.set_status("Invalid Flatpak application ID; no removal was attempted.")
+            return
+        if self.busy:
+            self.set_status("Wait for the current package operation to finish.")
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.YES_NO, text=f"Remove {name}?"
+        )
+        dialog.set_secondary_text(
+            f"Flatpak application: {app_id}\\nThis removes the app from your user installation. "
+            "User app data is not deleted by this command."
+        )
+
+        def answer(dlg, response):
+            dlg.destroy()
+            if response == Gtk.ResponseType.YES:
+                self.run_async(
+                    ["flatpak", "uninstall", "--user", "--noninteractive", "--assumeyes", app_id],
+                    f"Flatpak removal finished for {name}."
+                )
+
+        dialog.connect("response", answer)
+        dialog.present()
 
     def enable_flathub(self, *_):
         if self.busy:
@@ -399,33 +695,70 @@ class Store(Gtk.Application):
         dialog.present()
 
     def confirm_install(self, package, display_name=None):
+        if not PACKAGE_TARGET_RE.fullmatch(package):
+            self.set_status("Invalid Pacman package target; no installation was attempted.")
+            return
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
             return
+        self.busy = True
+        self.set_status(f"Resolving package dependencies for {package}…")
+
+        def worker():
+            try:
+                preview = subprocess.run(
+                    ["pacman", "-Sp", "--print-format", "%r/%n %v", "--", package],
+                    text=True, capture_output=True, timeout=120, check=False
+                )
+                if preview.returncode:
+                    message = "Could not resolve the installation transaction.\\n" + (
+                        preview.stderr or preview.stdout
+                    )[-5000:]
+                    GLib.idle_add(self.finish_operation, message)
+                    return
+                dependencies = [
+                    line.strip() for line in preview.stdout.splitlines()
+                    if line.strip() and not line.lstrip().startswith(("warning:", "error:"))
+                ]
+                if not dependencies:
+                    dependencies = [package + " (Pacman returned no package list)"]
+                GLib.idle_add(self.show_install_confirmation, package,
+                              display_name or package, dependencies[:60], len(dependencies))
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                GLib.idle_add(self.finish_operation, "Dependency preview failed: " + str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def show_install_confirmation(self, package, display_name, dependencies, total):
+        self.busy = False
         dialog = Gtk.MessageDialog(
             transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
-            buttons=Gtk.ButtonsType.YES_NO,
-            text=f"Install {display_name or package}?"
+            buttons=Gtk.ButtonsType.YES_NO, text=f"Install {display_name}?"
         )
+        preview = "\\n".join(dependencies)
+        if total > len(dependencies):
+            preview += f"\\n… and {total - len(dependencies)} more package(s)"
         dialog.set_secondary_text(
-            f"Package: {package}\n\nThe system package manager will show the complete "
-            "transaction and dependencies. Review them before approving authentication."
+            f"Pacman dependency preview ({total} package row(s)):\\n{preview}\\n\\n"
+            "Review the package names above. Pacman will resolve and install the required dependencies. "
+            "The confirmed transaction is run non-interactively after this approval."
         )
 
         def answer(dlg, response):
             dlg.destroy()
-            if response == Gtk.ResponseType.YES:
-                if not shutil_which("pkexec"):
-                    self.set_status("pkexec is missing. Install the polkit package to enable authenticated installs.")
-                    return
-                self.run_async(
-                    ["pkexec", "pacman", "-S", "--needed", "--", package],
-                    f"Installation finished for {package}."
-                )
+            if response != Gtk.ResponseType.YES:
+                self.set_status("Installation cancelled; no package changes were made.")
+                return
+            if not shutil_which("pkexec"):
+                self.set_status("pkexec is missing. Install the polkit package to enable authenticated installs.")
+                return
+            self.run_async(
+                ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", package],
+                f"Installation command completed for {package}. Check Installed packages or use Test launch."
+            )
 
         dialog.connect("response", answer)
         dialog.present()
-
 
 def shutil_which(name):
     import shutil
