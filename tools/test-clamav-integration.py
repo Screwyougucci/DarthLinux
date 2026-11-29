@@ -91,6 +91,28 @@ def main() -> int:
         require(clean_scan.returncode == 0, "Sentinel should report a clean file as clean.", clean_scan)
         require(clean.exists(), "A clean file must remain untouched.")
 
+        excluded_file = root / "excluded-eicar.com"
+        excluded_file.write_bytes(EICAR)
+        excluded_scan = run(
+            [sys.executable, TOOLS / "darth-sentinel", excluded_file,
+             "--exclude", ".*excluded-eicar\\.com$"],
+            env=env,
+        )
+        require(excluded_scan.returncode == 0, "Sentinel file exclusion should suppress only the matching test fixture.", excluded_scan)
+        require(excluded_file.exists(), "An excluded file must not be changed.")
+
+        excluded_dir = root / "excluded-directory"
+        excluded_dir.mkdir()
+        excluded_nested = excluded_dir / "nested-eicar.com"
+        excluded_nested.write_bytes(EICAR)
+        excluded_dir_scan = run(
+            [sys.executable, TOOLS / "darth-sentinel", root,
+             "--exclude-dir", ".*/excluded-directory$"],
+            env=env,
+        )
+        require(excluded_dir_scan.returncode == 0, "Sentinel directory exclusion should suppress the excluded test directory.", excluded_dir_scan)
+        require(excluded_nested.exists(), "An excluded directory's contents must remain untouched.")
+
         infected_dir = root / "folder with spaces"
         infected_dir.mkdir()
         infected = infected_dir / "eicar sample.com"
