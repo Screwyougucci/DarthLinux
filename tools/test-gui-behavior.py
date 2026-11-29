@@ -283,10 +283,15 @@ class GtkBehaviorTests(unittest.TestCase):
 
         app.repo.set_text("bartowski/Qwen2.5-3B-Instruct-GGUF")
         app.filename.set_text("Qwen2.5-3B-Instruct-Q4_K_M.gguf")
+        self.assertNotEqual(
+            ns["model_directory_for_repo"]("owner--one/repo"),
+            ns["model_directory_for_repo"]("owner/one--repo"),
+            "Different Hugging Face repository IDs must never collide on disk.",
+        )
         app.download_model()
         self.assertEqual(launches[0][0:3], ["hf", "download", "bartowski/Qwen2.5-3B-Instruct-GGUF"])
         self.assertTrue(app.cancel_button.get_sensitive())
-        downloaded_model = (model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF" /
+        downloaded_model = (model_dir / "bartowski%2FQwen2.5-3B-Instruct-GGUF" /
                             "Qwen2.5-3B-Instruct-Q4_K_M.gguf")
         downloaded_model.parent.mkdir(parents=True, exist_ok=True)
         downloaded_model.write_bytes(b"GGUF test model header")
@@ -302,7 +307,7 @@ class GtkBehaviorTests(unittest.TestCase):
 
         outside = Path(self.temp.name) / "outside-models"
         outside.mkdir()
-        symlinked_target = model_dir / "untrusted--repo"
+        symlinked_target = model_dir / "untrusted%2Frepo"
         symlinked_target.symlink_to(outside, target_is_directory=True)
         app.repo.set_text("untrusted/repo")
         app.filename.set_text("escape.gguf")
@@ -313,7 +318,7 @@ class GtkBehaviorTests(unittest.TestCase):
 
         app.repo.set_text("bartowski/Qwen2.5-3B-Instruct-GGUF")
         app.filename.set_text("dangling.gguf")
-        dangling_target = model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF" / "dangling.gguf"
+        dangling_target = model_dir / "bartowski%2FQwen2.5-3B-Instruct-GGUF" / "dangling.gguf"
         dangling_target.symlink_to(outside / "missing.gguf")
         app.download_model()
         self.assertIn("not a valid GGUF", app.status.get_text())
@@ -334,7 +339,7 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn("Download cancelled", app.status.get_text())
         self.assertIsNone(app.download_target)
 
-        local_repo = model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF"
+        local_repo = model_dir / "bartowski%2FQwen2.5-3B-Instruct-GGUF"
         local_repo.mkdir(parents=True, exist_ok=True)
         local_model = local_repo / "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
         local_model.write_bytes(b"GGUF test model header")
