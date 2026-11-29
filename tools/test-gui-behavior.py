@@ -503,7 +503,7 @@ class GtkBehaviorTests(unittest.TestCase):
     def test_store_search_filters_official_repos_by_open_source_license_and_previews_dependencies(self):
         ns = load_tool("darth-store")
         calls = []
-        remote_output = {"value": "flathub https://dl.flathub.org/repo/\\n"}
+        remote_output = {"value": "flathub https://dl.flathub.org/repo/\n"}
 
         def fake_run(args, **kwargs):
             args = list(args)
@@ -521,7 +521,7 @@ class GtkBehaviorTests(unittest.TestCase):
             if args[:2] == ["pacman", "-Q"] and len(args) == 3:
                 return result(0, f"{args[2]} 9.1-1\n")
             if args[:2] == ["flatpak", "remotes"]:
-                return result(0, "flathub\n")
+                return result(0, remote_output["value"])
             return result(0, "simulated package operation\n")
 
         ns["subprocess"] = subprocess_stub(run=fake_run)
@@ -584,7 +584,7 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertFalse(app.busy)
 
         # A remote with the expected name but a different URL must not be trusted.
-        remote_output["value"] = "flathub https://evil.example/repo/\\n"
+        remote_output["value"] = "flathub https://evil.example/repo/\n"
         before = len(calls)
         app.confirm_flatpak("Firefox", "org.mozilla.firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
@@ -711,7 +711,7 @@ class GtkBehaviorTests(unittest.TestCase):
             if args[:2] == ["flatpak", "remote-add"]:
                 return result(0, "remote added")
             if args[:2] == ["flatpak", "remotes"]:
-                return result(0, "flathub\n")
+                return result(0, "flathub https://dl.flathub.org/repo/\n")
             return result()
 
         ns["subprocess"] = subprocess_stub(run=fake_run)
