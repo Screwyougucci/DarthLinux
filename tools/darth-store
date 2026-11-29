@@ -79,7 +79,17 @@ PACKAGE_TARGET_RE = re.compile(r"^(?:[A-Za-z0-9_-]+/)?[A-Za-z0-9][A-Za-z0-9@._+:
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$")
 SEARCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+:-]{0,79}$")
 OFFICIAL_REPOSITORIES = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
+PROTECTED_PACKAGES = {
+    "bash", "coreutils", "filesystem", "glibc", "pacman", "systemd",
+    "sudo", "polkit", "grub", "efibootmgr", "mkinitcpio",
+    "linux", "linux-firmware", "lightdm", "networkmanager", "nftables",
+    "flatpak", "xfce4-session", "xfce4-panel", "xfwm4",
+}
 AUR_RPC_URL = "https://aur.archlinux.org/rpc/v5/search/"
+
+
+def is_protected_package(package):
+    return package in PROTECTED_PACKAGES or package.startswith("linux-")
 
 
 class Store(Gtk.Application):
@@ -601,9 +611,14 @@ class Store(Gtk.Application):
             launch.set_tooltip_text("Find this package's desktop launcher and ask the desktop to start it.")
             launch.connect("clicked", lambda _b, p=package: self.test_launch(p))
             row.append(launch)
-            remove = Gtk.Button(label="Remove…")
-            remove.connect("clicked", lambda _b, p=package: self.confirm_remove(p))
-            row.append(remove)
+            if is_protected_package(package):
+                protected = Gtk.Label(label="Protected system component")
+                protected.add_css_class("dim-label")
+                row.append(protected)
+            else:
+                remove = Gtk.Button(label="Remove…")
+                remove.connect("clicked", lambda _b, p=package: self.confirm_remove(p))
+                row.append(remove)
             self.results.append(row)
 
         flat_heading = Gtk.Label(label="INSTALLED FLATPAK APPS")
@@ -694,6 +709,9 @@ class Store(Gtk.Application):
     def confirm_remove(self, package):
         if not PACKAGE_RE.fullmatch(package):
             self.set_status("Invalid package name; no removal was attempted.")
+            return
+        if is_protected_package(package):
+            self.set_status(f"{package} is a protected system component and cannot be removed through Darth Store.")
             return
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
