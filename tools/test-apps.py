@@ -238,9 +238,11 @@ class DarthFunctionalTests(unittest.TestCase):
     def test_lockdown_falls_back_when_xfce_locker_fails(self):
         calls = self.root / "lock-fallback-calls.txt"
         fake_command(self.bin, "xflock4",
-            'printf "xfce\\n" >> "$DARTH_LOCK_CALLS"\\nexit 1')
+            'printf "xfce\\n" >> "$DARTH_LOCK_CALLS"
+exit 1')
         fake_command(self.bin, "loginctl",
-            'printf "loginctl %s\\n" "$*" >> "$DARTH_LOCK_CALLS"\\nexit 0')
+            'printf "loginctl %s\\n" "$*" >> "$DARTH_LOCK_CALLS"
+exit 0')
         result = run([TOOLS / "darth-lockdown"],
             env={**self.env, "DARTH_LOCK_CALLS": str(calls)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -248,9 +250,8 @@ class DarthFunctionalTests(unittest.TestCase):
                          ["xfce", "loginctl lock-session"])
 
     def test_lockdown_fails_if_all_available_lockers_fail(self):
-        calls = self.root / "lock-fail-calls.txt"
-        fake_command(self.bin, "xflock4", 'exit 1')
-        fake_command(self.bin, "loginctl", 'exit 1')
+        fake_command(self.bin, "xflock4", "exit 1")
+        fake_command(self.bin, "loginctl", "exit 1")
         result = run([TOOLS / "darth-lockdown"], env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("No supported session-lock command succeeded",
