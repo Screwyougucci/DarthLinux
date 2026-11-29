@@ -148,7 +148,10 @@ if args.restore:
         fail("No safe quarantine manifest exists.")
     records = read_manifest_records()
     candidates = [r for r in records if r.get("event") in ("quarantined", "pending")
-                  and Path(r.get("quarantined", "")).name == args.restore]
+                  and isinstance(r.get("quarantined"), str)
+                  and isinstance(r.get("original"), str)
+                  and isinstance(r.get("sha256"), str)
+                  and Path(r["quarantined"]).name == args.restore]
     if not candidates:
         fail("No matching quarantined file is recorded.")
     record = candidates[-1]
@@ -238,6 +241,8 @@ for line in proc.stdout.splitlines():
         if separator:
             detections.append((name, signature.removesuffix(" FOUND")))
 if not detections:
+    if proc.returncode == 1:
+        fail("ClamAV returned its detection exit code, but no detection path could be parsed; refusing to report a clean scan.", 1)
     print("No detections reported.")
     raise SystemExit(0)
 
