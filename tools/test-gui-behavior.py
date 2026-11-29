@@ -509,6 +509,10 @@ class GtkBehaviorTests(unittest.TestCase):
             calls.append(args)
             if args[:2] == ["pacman", "-Ss"]:
                 return result(0, "extra/firefox 130.0-1 [installed]\n    Fast browser\ncore/linux 6.10-1\n    Linux kernel\nchaotic-aur/unsafe 1.0-1\n    Third-party package\n")
+            if args[:2] == ["pacman", "-Si"] and args[-1] == "extra/vim":
+                return result(0, "Repository : extra\nName : vim\nLicenses : Vim\n")
+            if args[:2] == ["pacman", "-Si"] and args[-1] == "custom-proprietary":
+                return result(0, "Repository : extra\nName : custom-proprietary\nLicenses : LicenseRef-Proprietary\n")
             if args[:2] == ["pacman", "-Si"]:
                 return result(0, "Repository : extra\nName : firefox\nLicenses : MPL-2.0\n\nRepository : core\nName : linux\nLicenses : GPL-2.0-only\n")
             if args[:2] == ["pacman", "-Sp"]:
@@ -542,7 +546,9 @@ class GtkBehaviorTests(unittest.TestCase):
 
         before = len(calls)
         app.confirm_install("extra/vim", "Vim")
+        self.assertEqual(calls[-2], ["pacman", "-Si", "--", "extra/vim"])
         self.assertEqual(calls[-1][:2], ["pacman", "-Sp"])
+        self.assertIn("Declared open-source license: Vim", DIALOGS[-1].secondary)
         self.assertIn("extra/libfoo", DIALOGS[-1].secondary)
         DIALOGS[-1].respond(Gtk.ResponseType.NO)
         self.assertFalse(any(call[:3] == ["pkexec", "pacman", "-S"] for call in calls[before:]))
@@ -551,6 +557,18 @@ class GtkBehaviorTests(unittest.TestCase):
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
         self.assertIn(["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", "extra/vim"], calls)
         self.assertIn("Verified installed package: vim 9.1-1", app.status.get_text())
+
+        before = len(calls)
+        app.confirm_install("custom-proprietary")
+        self.assertIn("Installation was blocked", app.status.get_text())
+        self.assertFalse(any(call[:2] == ["pacman", "-Sp"] for call in calls[before:]))
+        before = len(calls)
+        app.confirm_install("chaotic-aur/untrusted")
+        self.assertIn("Only official Arch repository packages", app.status.get_text())
+        self.assertEqual(len(calls), before)
+
+        app.confirm_flatpak("Bad app", "--delete-data")
+        self.assertIn("Invalid Flatpak application ID", app.status.get_text())
 
         app.confirm_flatpak("Firefox", "org.mozilla.firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
