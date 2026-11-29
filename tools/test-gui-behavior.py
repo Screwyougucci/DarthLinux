@@ -510,7 +510,7 @@ class GtkBehaviorTests(unittest.TestCase):
             if args[:2] == ["pacman", "-Ss"]:
                 return result(0, "extra/firefox 130.0-1 [installed]\n    Fast browser\ncore/linux 6.10-1\n    Linux kernel\nchaotic-aur/unsafe 1.0-1\n    Third-party package\n")
             if args[:2] == ["pacman", "-Si"] and args[-1] == "extra/vim":
-                return result(0, "Repository : extra\nName : vim\nLicenses : Vim\n")
+                return result(0, "Repository : extra\nName : vim\nLicenses : MIT\n")
             if args[:2] == ["pacman", "-Si"] and args[-1] == "custom-proprietary":
                 return result(0, "Repository : extra\nName : custom-proprietary\nLicenses : LicenseRef-Proprietary\n")
             if args[:2] == ["pacman", "-Si"]:
