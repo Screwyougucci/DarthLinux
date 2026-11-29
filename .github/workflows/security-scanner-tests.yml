@@ -1,0 +1,39 @@
+name: Security scanner regression tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/darth-sentinel"
+      - "tools/darth-scope-scan"
+      - "tools/test-apps.py"
+      - "tools/test-security-scanners.py"
+      - ".github/workflows/security-scanner-tests.yml"
+  push:
+    branches:
+      - main
+      - "upgrade/**"
+    paths:
+      - "tools/darth-sentinel"
+      - "tools/darth-scope-scan"
+      - "tools/test-apps.py"
+      - "tools/test-security-scanners.py"
+      - ".github/workflows/security-scanner-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scanner-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ClamAV and Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+      - name: Update ClamAV signatures
+        run: |
+          sudo freshclam
+      - name: Run scanner regression tests
+        run: python3 tools/test-security-scanners.py
