@@ -49,7 +49,7 @@ class DarthFunctionalTests(unittest.TestCase):
     def test_scope_scan_blocks_public_and_oversized_ranges(self):
         public = run([TOOLS / "darth-scope-scan", "8.8.8.8/32"], env=self.env)
         self.assertNotEqual(public.returncode, 0)
-        self.assertIn("only private IPv4", public.stderr + public.stdout)
+        self.assertIn("RFC1918 private IPv4", public.stderr + public.stdout)
         wide = run([TOOLS / "darth-scope-scan", "10.0.0.0/8"], env=self.env)
         self.assertNotEqual(wide.returncode, 0)
         self.assertIn("exceeds /24", wide.stderr + wide.stdout)
@@ -424,7 +424,7 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("Nmap failed", result.stderr)
 
     def test_scope_scan_timeout_is_reported(self):
-        fake_command(self.bin, "nmap", "sleep 5; exit 0")
+        fake_command(self.bin, "nmap", "exec sleep 5")
         result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "1"],
                      input_text="I HAVE PERMISSION\n", env=self.env, timeout=4)
         self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
