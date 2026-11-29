@@ -281,7 +281,17 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn("valid Hugging Face", app.status.get_text())
         self.assertEqual(launches, [])
 
+        app.repo.set_text("-owner/repository")
+        app.filename.set_text("valid.gguf")
+        before = len(launches)
+        app.download_model()
+        self.assertIn("valid Hugging Face repository ID", app.status.get_text())
+        self.assertEqual(len(launches), before)
         app.repo.set_text("bartowski/Qwen2.5-3B-Instruct-GGUF")
+        app.filename.set_text("--config.gguf")
+        app.download_model()
+        self.assertIn("exact GGUF filename only", app.status.get_text())
+        self.assertEqual(len(launches), before)
         app.filename.set_text("Qwen2.5-3B-Instruct-Q4_K_M.gguf")
         self.assertNotEqual(
             ns["model_directory_for_repo"]("owner--one/repo"),
