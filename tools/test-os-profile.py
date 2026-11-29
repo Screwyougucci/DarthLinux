@@ -66,6 +66,12 @@ def main() -> int:
     ):
         require(required in firewall, "Firewall baseline is missing: " + required)
     require("flush ruleset" not in firewall, "Darth firewall must not flush rules owned by other applications.")
+    require('iifname "virbr*" udp dport { 53, 67, 547 } accept' in firewall,
+            "Libvirt guest bridge access must be limited to host DNS/DHCP UDP ports.")
+    require('iifname "virbr*" tcp dport 53 accept' in firewall,
+            "Libvirt guest bridge access must be limited to host DNS TCP.")
+    require('iifname "virbr*" accept' not in firewall,
+            "Libvirt guest bridge must not have unrestricted access to host services.")
 
     greeter = read("profiles/darth/airootfs/etc/lightdm/lightdm-gtk-greeter.conf")
     require("theme-name=Darth-Command" in greeter, "Live login screen does not use the Darth theme.")
