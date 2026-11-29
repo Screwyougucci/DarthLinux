@@ -389,7 +389,9 @@ class Store(Gtk.Application):
                 f"{target} does not declare a recognized open-source license "
                 f"(reported: {license_text or 'unknown'}). Installation was blocked."
             )
-        raise RuntimeError(f"Pacman did not return metadata for the exact package {target}.")
+        raise RuntimeError(
+            f"Pacman did not return metadata for {target} from an enabled official Arch repository."
+        )
 
     def search(self, *_):
         query = self.entry.get_text().strip()
