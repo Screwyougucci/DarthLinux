@@ -607,6 +607,7 @@ class GtkBehaviorTests(unittest.TestCase):
 
         ns["subprocess"] = subprocess_stub(run=fake_run)
         ns["shutil_which"] = lambda name: "/fake/" + name
+        ns["os"] = SimpleNamespace(path=SimpleNamespace(isfile=lambda path: path.endswith(".desktop")))
         app = start_app(ns, "Store")
         app.installed()
         labels = " ".join(w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label))
@@ -614,9 +615,11 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn("vim", labels)
         self.assertIn("Firefox", labels)
 
-        app.launch_desktop_file = lambda path: (True, "Firefox")
+        launched_paths = []
+        app.launch_desktop_file = lambda path: launched_paths.append(path) or (True, "Firefox")
         app.test_launch("firefox")
         self.assertIn("Launch request accepted", app.status.get_text())
+        self.assertEqual(launched_paths, ["/usr/share/applications/firefox.desktop"])
         app.test_launch("vim")
         self.assertIn("no launch test was claimed", app.status.get_text())
 
