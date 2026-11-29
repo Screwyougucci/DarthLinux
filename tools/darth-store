@@ -756,7 +756,7 @@ class Store(Gtk.Application):
 
         def worker():
             try:
-        preview = "\n".join(dependencies)
+                preview = subprocess.run(
                     ["pacman", "-Sp", "--print-format", "%r/%n %v", "--", package],
                     text=True, capture_output=True, timeout=120, check=False
                 )
@@ -809,6 +809,7 @@ class Store(Gtk.Application):
 
         dialog.connect("response", answer)
         dialog.present()
+
 
 def shutil_which(name):
     import shutil
