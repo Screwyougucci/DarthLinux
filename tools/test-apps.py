@@ -133,7 +133,7 @@ class DarthFunctionalTests(unittest.TestCase):
             env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
         self.assertEqual(disable.returncode, 0, disable.stdout + disable.stderr)
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
-            ["nft destroy table inet darth_filter"])
+            ["nft list table inet darth_filter", "nft destroy table inet darth_filter"])
 
         calls.write_text("", encoding="utf-8")
         cancelled = run([TOOLS / "darth-guardian", "disable"],
@@ -142,6 +142,26 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertNotEqual(cancelled.returncode, 0)
         self.assertEqual(calls.read_text(encoding="utf-8"), "",
             "Cancelled firewall change must not invoke nft or systemctl.")
+
+
+    def test_guardian_disable_when_already_absent_is_safe(self):
+        calls = self.root / "guardian-absent-calls.txt"
+        fake_command(self.bin, "nft",
+            'printf "nft %s\\n" "$*" >> "$DARTH_GUARDIAN_CALLS"; if [ "$1" = "list" ]; then exit 1; fi; exit 0')
+        result = run([TOOLS / "darth-guardian", "disable"],
+                     input_text="DISABLE FIREWALL\n",
+                     env={**self.env, "DARTH_GUARDIAN_CALLS": str(calls)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("already absent", result.stdout)
+        self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
+                         ["nft list table inet darth_filter"])
+
+    def test_firewall_limits_libvirt_guest_access(self):
+        config = (ROOT / "profiles/darth/airootfs/etc/nftables.conf").read_text(encoding="utf-8")
+        self.assertIn('iifname "virbr*" udp dport { 53, 67, 547 } accept', config)
+        self.assertIn('iifname "virbr*" tcp dport 53 accept', config)
+        self.assertNotIn('iifname "virbr*" accept', config)
+
 
     def test_guardian_status_reports_darth_table(self):
         fake_command(self.bin, "nft", 'printf "table inet darth_filter { }\\n"\nexit 0')
