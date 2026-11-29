@@ -494,7 +494,7 @@ class DarthFunctionalTests(unittest.TestCase):
     def test_real_clamav_eicar_detection_and_benign_false_positive_check(self):
         clamscan = shutil.which("clamscan")
         self.assertIsNotNone(clamscan, "CI installs ClamAV; a missing real scanner is a test failure.")
-        eicar_bytes = b"X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        eicar_bytes = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
         database = self.root / "clamav-test-db"
         database.mkdir()
         signature = database / "darth-eicar-test.ndb"
@@ -508,7 +508,7 @@ class DarthFunctionalTests(unittest.TestCase):
         clean = subprocess.run([clamscan, "--database", str(database), "--infected", "--no-summary", "--", str(benign)],
                                text=True, capture_output=True, timeout=30, check=False)
         self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
-        self.assertIn("Darth.Test.EICAR FOUND", detected.stdout)
+        self.assertRegex(detected.stdout, r"Darth\\.Test\\.EICAR(?:\\.UNOFFICIAL)? FOUND")
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertNotIn("FOUND", clean.stdout)
         self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
