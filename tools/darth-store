@@ -378,11 +378,13 @@ class Store(Gtk.Application):
             if fields.get("Name") != expected_name:
                 continue
             repository = fields.get("Repository", "")
+            if repository not in OFFICIAL_REPOSITORIES:
+                continue
             if expected_repository and repository != expected_repository:
                 continue
             license_text = fields.get("Licenses", "")
             if self.is_open_source_license(license_text):
-                return license_text
+                return repository + "/" + expected_name, license_text
             raise RuntimeError(
                 f"{target} does not declare a recognized open-source license "
                 f"(reported: {license_text or 'unknown'}). Installation was blocked."
@@ -906,9 +908,9 @@ class Store(Gtk.Application):
 
         def worker():
             try:
-                license_text = self.resolve_open_source_license(package)
+                resolved_package, license_text = self.resolve_open_source_license(package)
                 preview = subprocess.run(
-                    ["pacman", "-Sp", "--needed", "--print-format", "%r/%n %v", "--", package],
+                    ["pacman", "-Sp", "--needed", "--print-format", "%r/%n %v", "--", resolved_package],
                     text=True, capture_output=True, timeout=120, check=False
                 )
                 if preview.returncode:
@@ -923,7 +925,7 @@ class Store(Gtk.Application):
                 ]
                 if not dependencies:
                     dependencies = [package + " (Pacman returned no package list)"]
-                GLib.idle_add(self.show_install_confirmation, package,
+                GLib.idle_add(self.show_install_confirmation, resolved_package,
                               display_name or package, license_text,
                               dependencies[:60], len(dependencies))
             except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
@@ -941,6 +943,7 @@ class Store(Gtk.Application):
         if total > len(dependencies):
             preview += f"\n… and {total - len(dependencies)} more package(s)"
         dialog.set_secondary_text(
+            f"Official package target: {package}\n"
             f"Declared open-source license: {license_text}\n"
             f"Pacman dependency preview ({total} package row(s)):\n{preview}\n\n"
             "Review the package names above. Pacman will resolve and install the required dependencies. "
