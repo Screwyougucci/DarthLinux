@@ -93,10 +93,21 @@ if args.restore:
         fail("No safe quarantine manifest exists.")
     records = []
     try:
-        for line in manifest.read_text(encoding="utf-8").splitlines():
-            if line.strip():
+        lines = manifest.read_text(encoding="utf-8").splitlines()
+        for index, line in enumerate(lines):
+            if not line.strip():
+                continue
+            try:
                 records.append(json.loads(line))
-    except (OSError, json.JSONDecodeError) as exc:
+            except json.JSONDecodeError as exc:
+                # A crash can interrupt the final append after the file has
+                # already moved. Keep earlier durable "pending" entries usable,
+                # but never ignore corruption in the middle of the manifest.
+                if index == len(lines) - 1:
+                    print("WARNING: ignoring an incomplete final manifest record.", file=sys.stderr)
+                    break
+                fail(f"Quarantine manifest is corrupted at line {index + 1}: {exc}")
+    except OSError as exc:
         fail(f"Cannot read quarantine manifest: {exc}")
     candidates = [r for r in records if r.get("event") in ("quarantined", "pending")
                   and Path(r.get("quarantined", "")).name == args.restore]
