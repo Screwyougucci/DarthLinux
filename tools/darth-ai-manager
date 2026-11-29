@@ -32,6 +32,11 @@ def is_valid_gguf(path):
         return False
 
 
+def model_directory_for_repo(repo):
+    # Percent is excluded by the repo-ID validator, so this separator is injective.
+    return MODEL_DIR / repo.replace("/", "%2F")
+
+
 def port_is_available():
     """Return false when another process is already listening on the local model port."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -173,7 +178,7 @@ class AIManager(Gtk.Application):
             return
         try:
             MODEL_DIR.mkdir(parents=True, exist_ok=True)
-            target = MODEL_DIR / repo.replace("/", "--")
+            target = model_directory_for_repo(repo)
             if target.is_symlink():
                 self.status.set_text("The model destination directory is a symbolic link. Choose a normal directory to avoid writing outside the model folder.")
                 return
