@@ -227,7 +227,7 @@ class Store(Gtk.Application):
             row.append(button)
             self.results.append(row)
 
-    def run_async(self, args, success_message):
+    def run_async(self, args, success_message, verify_package=None):
         if self.busy:
             self.set_status("Another package operation is already running. Please wait.")
             return
@@ -240,7 +240,18 @@ class Store(Gtk.Application):
                                         timeout=1800, check=False)
                 output = (result.stdout or "") + (result.stderr or "")
                 if result.returncode == 0:
-                    message = success_message + ("\n" + output[-12000:] if output.strip() else "")
+                    if verify_package:
+                        check = subprocess.run(
+                            ["pacman", "-Q", verify_package], text=True,
+                            capture_output=True, timeout=60, check=False
+                        )
+                        if check.returncode == 0:
+                            message = success_message + "\nVerified installed package: " + check.stdout.strip()
+                        else:
+                            message = ("Install command returned success, but Pacman could not verify "
+                                       + verify_package + ". Check Installed packages before using it.\n" + output[-8000:])
+                    else:
+                        message = success_message + ("\n" + output[-12000:] if output.strip() else "")
                 else:
                     message = f"Command failed (exit {result.returncode}).\n{output[-12000:]}"
             except subprocess.TimeoutExpired:
@@ -558,6 +569,9 @@ class Store(Gtk.Application):
             label.set_hexpand(True)
             label.set_wrap(True)
             row.append(label)
+            launch = Gtk.Button(label="Test launch")
+            launch.connect("clicked", lambda _b, a=app_id: self.test_flatpak_launch(a))
+            row.append(launch)
             remove = Gtk.Button(label="Remove…")
             remove.connect("clicked", lambda _b, a=app_id, n=name: self.confirm_flatpak_remove(n, a))
             row.append(remove)
@@ -612,33 +626,24 @@ class Store(Gtk.Application):
         except (OSError, subprocess.TimeoutExpired) as exc:
             self.set_status("Launch check failed: " + str(exc))
 
+    def test_flatpak_launch(self, app_id):
+        if not FLATPAK_ID_RE.fullmatch(app_id):
+            self.set_status("Invalid Flatpak application ID; no launch was attempted.")
+            return
+        try:
+            app_info = Gio.DesktopAppInfo.new(app_id + ".desktop")
+            if app_info is None:
+                self.set_status("No exported Flatpak desktop entry was found. The app may be CLI-only or not export a launcher.")
+                return
+            if not app_info.launch([], None):
+                self.set_status("The desktop environment rejected the Flatpak launch request.")
+                return
+            self.set_status(f"Launch request accepted for {app_info.get_name() or app_id}. "
+                            "Check that its window opens; this tests the desktop launch path, not every app feature.")
+        except (GLib.Error, OSError) as exc:
+            self.set_status("Flatpak launch check failed: " + str(exc))
+
     def confirm_remove(self, package):
-        if not PACKAGE_RE.fullmatch(package):
-            self.set_status("Invalid package name; no removal was attempted.")
-            return
-        if self.busy:
-            self.set_status("Wait for the current package operation to finish.")
-            return
-        dialog = Gtk.MessageDialog(
-            transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
-            buttons=Gtk.ButtonsType.YES_NO, text=f"Remove {package}?"
-        )
-        dialog.set_secondary_text(
-            "Pacman will remove only this package. Shared dependencies are not recursively removed, "
-            "and Pacman will refuse the transaction if another installed package requires it."
-        )
-
-        def answer(dlg, response):
-            dlg.destroy()
-            if response == Gtk.ResponseType.YES:
-                self.run_async(
-                    ["pkexec", "pacman", "-R", "--noconfirm", "--", package],
-                    f"Removal requested for {package}."
-                )
-
-        dialog.connect("response", answer)
-        dialog.present()
-
     def confirm_flatpak_remove(self, name, app_id):
         if not FLATPAK_ID_RE.fullmatch(app_id):
             self.set_status("Invalid Flatpak application ID; no removal was attempted.")
@@ -804,7 +809,8 @@ class Store(Gtk.Application):
                 return
             self.run_async(
                 ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", package],
-                f"Installation command completed for {package}. Check Installed packages or use Test launch."
+                f"Installation command completed for {package}.",
+                verify_package=package.split("/", 1)[-1],
             )
 
         dialog.connect("response", answer)
