@@ -300,6 +300,25 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertEqual(len(launches), before, "An existing model must not be overwritten.")
         self.assertIn("already exists", app.status.get_text())
 
+        outside = Path(self.temp.name) / "outside-models"
+        outside.mkdir()
+        symlinked_target = model_dir / "untrusted--repo"
+        symlinked_target.symlink_to(outside, target_is_directory=True)
+        app.repo.set_text("untrusted/repo")
+        app.filename.set_text("escape.gguf")
+        before = len(launches)
+        app.download_model()
+        self.assertIn("symbolic link", app.status.get_text())
+        self.assertEqual(len(launches), before)
+
+        app.repo.set_text("bartowski/Qwen2.5-3B-Instruct-GGUF")
+        app.filename.set_text("dangling.gguf")
+        dangling_target = model_dir / "bartowski--Qwen2.5-3B-Instruct-GGUF" / "dangling.gguf"
+        dangling_target.symlink_to(outside / "missing.gguf")
+        app.download_model()
+        self.assertIn("not a valid GGUF", app.status.get_text())
+        self.assertFalse((outside / "missing.gguf").exists())
+
         corrupt_model = model_dir / "corrupt.gguf"
         corrupt_model.write_bytes(b"not a model")
         app.refresh_models()
