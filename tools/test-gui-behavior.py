@@ -548,7 +548,7 @@ class GtkBehaviorTests(unittest.TestCase):
         app.confirm_install("extra/vim", "Vim")
         self.assertEqual(calls[-2], ["pacman", "-Si", "--", "extra/vim"])
         self.assertEqual(calls[-1][:2], ["pacman", "-Sp"])
-        self.assertIn("Declared open-source license: Vim", DIALOGS[-1].secondary)
+        self.assertIn("Declared open-source license: MIT", DIALOGS[-1].secondary)
         self.assertIn("extra/libfoo", DIALOGS[-1].secondary)
         DIALOGS[-1].respond(Gtk.ResponseType.NO)
         self.assertFalse(any(call[:3] == ["pkexec", "pacman", "-S"] for call in calls[before:]))
