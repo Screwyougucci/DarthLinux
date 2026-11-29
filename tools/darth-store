@@ -591,10 +591,10 @@ class Store(Gtk.Application):
         return False
 
     def launch_desktop_file(self, path):
-        app_info = Gio.DesktopAppInfo.new_from_filename(path)
-        if app_info is None:
-            return False, "The desktop entry could not be read."
         try:
+            app_info = Gio.DesktopAppInfo.new_from_filename(path)
+            if app_info is None:
+                return False, "The desktop entry could not be read."
             if not app_info.launch([], None):
                 return False, "The desktop environment rejected the launch request."
             name = app_info.get_name() or path.rsplit("/", 1)[-1]
@@ -805,7 +805,7 @@ class Store(Gtk.Application):
         def worker():
             try:
                 preview = subprocess.run(
-                    ["pacman", "-Sp", "--print-format", "%r/%n %v", "--", package],
+                    ["pacman", "-Sp", "--needed", "--print-format", "%r/%n %v", "--", package],
                     text=True, capture_output=True, timeout=120, check=False
                 )
                 if preview.returncode:
