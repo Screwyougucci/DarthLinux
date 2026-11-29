@@ -2,6 +2,7 @@
 """Darth AI Manager: download GGUF models from Hugging Face and run them locally."""
 import os
 import re
+import socket
 import shutil
 import subprocess
 import time
@@ -17,6 +18,25 @@ MODEL_DIR = Path.home() / "AI" / "models"
 LOG_DIR = Path.home() / ".local" / "state" / "darth-ai"
 SERVER_LOG = LOG_DIR / "llama-server.log"
 SERVER_PORT = 8080
+
+
+def is_valid_gguf(path):
+    """Only expose real GGUF files, not partial downloads or renamed placeholders."""
+    path = Path(path)
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size < 4:
+            return False
+        with path.open("rb") as stream:
+            return stream.read(4) == b"GGUF"
+    except OSError:
+        return False
+
+
+def port_is_available():
+    """Return false when another process is already listening on the local model port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.25)
+        return probe.connect_ex(("127.0.0.1", SERVER_PORT)) != 0
 CONTEXT_SIZE = 2048
 
 class AIManager(Gtk.Application):
@@ -24,11 +44,13 @@ class AIManager(Gtk.Application):
         super().__init__(application_id="org.darthlinux.AIManager",
                          flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.download_proc = None
+        self.download_target = None
         self.download_cancelled = False
         self.server_proc = None
         self.server_ready = False
         self.readiness_check_pending = False
         self.server_started_at = 0.0
+        self.server_log_handle = None
 
     def do_activate(self):
         win = Gtk.ApplicationWindow(application=self, title="Darth Linux // AI Model Manager")
@@ -117,7 +139,7 @@ class AIManager(Gtk.Application):
 
     def refresh_models(self):
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        models = sorted(str(p) for p in MODEL_DIR.rglob("*.gguf") if p.is_file())
+        models = sorted(str(p) for p in MODEL_DIR.rglob("*.gguf") if is_valid_gguf(p))
         self.models = models
         labels = [Path(p).name + " — " + str(Path(p).parent) for p in models] or ["No GGUF models found"]
         self.model_select.set_model(Gtk.StringList.new(labels))
@@ -152,15 +174,28 @@ class AIManager(Gtk.Application):
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
         target = MODEL_DIR / repo.replace("/", "--")
         target.mkdir(parents=True, exist_ok=True)
+        destination = target / filename
+        if destination.exists():
+            if is_valid_gguf(destination):
+                self.status.set_text("This model file already exists and has a valid GGUF header. Select it from the local model list.")
+                self.refresh_models()
+            else:
+                self.status.set_text("A file with this name already exists but is not a valid GGUF model. Move or remove it before retrying.")
+            return
         cmd = ["hf", "download", repo, filename, "--local-dir", str(target)]
         try:
             self.download_cancelled = False
+            self.download_target = destination
             self.download_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.download_button.set_sensitive(False)
             self.cancel_button.set_sensitive(True)
             self.status.set_text("Downloading from Hugging Face: " + repo + " / " + filename)
             GLib.timeout_add(700, self.poll_download)
         except OSError as exc:
+            self.download_target = None
+            self.download_proc = None
+            self.download_button.set_sensitive(True)
+            self.cancel_button.set_sensitive(False)
             self.status.set_text("Could not start hf download: " + str(exc))
 
     def poll_download(self):
@@ -172,12 +207,16 @@ class AIManager(Gtk.Application):
         self.download_button.set_sensitive(True)
         self.cancel_button.set_sensitive(False)
         self.download_proc = None
+        target = self.download_target
+        self.download_target = None
         if self.download_cancelled:
             self.download_cancelled = False
-            self.status.set_text("Download cancelled.")
-        elif code == 0:
-            self.status.set_text("Download completed. Refresh the local model list.")
+            self.status.set_text("Download cancelled. Incomplete transfers are not listed as usable models.")
+        elif code == 0 and target is not None and is_valid_gguf(target):
+            self.status.set_text("Download completed and GGUF header verified.")
             self.refresh_models()
+        elif code == 0:
+            self.status.set_text("Hugging Face reported success, but the expected file is missing or is not a valid GGUF model.")
         else:
             self.status.set_text("Download failed (exit " + str(code) + "). Check the repository, filename, network, and model access permissions.")
         return GLib.SOURCE_REMOVE
@@ -202,6 +241,20 @@ class AIManager(Gtk.Application):
             self.status.set_text("A local model server is already running. Stop it before switching models.")
             return
         model = self.models[idx]
+        if not is_valid_gguf(model):
+            self.status.set_text("The selected model is missing or is not a valid GGUF file. Refresh the model list.")
+            self.refresh_models()
+            return
+        if not port_is_available():
+            self.status.set_text(
+                f"Local port {SERVER_PORT} is already in use. Stop the other service before starting Darth AI."
+            )
+            return
+        if self.server_proc and self.server_proc.poll() is not None:
+            self.server_proc = None
+            if self.server_log_handle:
+                self.server_log_handle.close()
+                self.server_log_handle = None
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = open(SERVER_LOG, "a", encoding="utf-8")
         try:
@@ -230,7 +283,7 @@ class AIManager(Gtk.Application):
             self.server_ready = False
             self.server_status.set_text("Local inference server: stopped")
             self.status.set_text("llama-server exited. Review " + str(SERVER_LOG))
-            if getattr(self, "server_log_handle", None):
+            if self.server_log_handle:
                 self.server_log_handle.close()
                 self.server_log_handle = None
             self.server_proc = None
