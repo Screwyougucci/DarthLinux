@@ -47,7 +47,7 @@ if args.restore:
                 records.append(json.loads(line))
     except (OSError, json.JSONDecodeError) as exc:
         fail(f"Cannot read quarantine manifest: {exc}")
-    candidates = [r for r in records if r.get("event") == "quarantined"
+    candidates = [r for r in records if r.get("event") in ("quarantined", "pending")
                   and Path(r.get("quarantined", "")).name == args.restore]
     if not candidates:
         fail("No matching quarantined file is recorded.")
@@ -144,8 +144,6 @@ print(f"{len(detections)} detection(s). No files will be removed automatically."
 if not args.quarantine:
     print("Review detections. Re-run with --quarantine to request a reversible move.")
     raise SystemExit(1)
-if not sys.stdin.isatty():
-    fail("Quarantine requires an interactive terminal; no files were moved.", 2)
 try:
     confirmation = input("Type QUARANTINE FILES to move detections: ").strip()
 except (EOFError, KeyboardInterrupt):
