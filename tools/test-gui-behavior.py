@@ -688,6 +688,57 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertEqual(len(calls), before)
         app.quit()
 
+    def test_store_flathub_setup_verifies_flatpak_and_user_remote(self):
+        ns = load_tool("darth-store")
+        calls = []
+
+        def fake_run(args, **kwargs):
+            args = list(args)
+            calls.append(args)
+            if args[:3] == ["pkexec", "pacman", "-S"]:
+                return result(0, "installed flatpak")
+            if args == ["pacman", "-Q", "flatpak"]:
+                return result(0, "flatpak 1.0-1\n")
+            if args[:2] == ["flatpak", "remote-add"]:
+                return result(0, "remote added")
+            if args[:2] == ["flatpak", "remotes"]:
+                return result(0, "flathub\n")
+            return result()
+
+        ns["subprocess"] = subprocess_stub(run=fake_run)
+        ns["shutil_which"] = lambda name: None if name == "flatpak" else "/fake/" + name
+        app = start_app(ns, "Store")
+        app.enable_flathub()
+        install = ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", "extra/flatpak"]
+        self.assertIn(install, calls)
+        self.assertLess(calls.index(["pacman", "-Q", "flatpak"]),
+                        next(i for i, call in enumerate(calls) if call[:2] == ["flatpak", "remote-add"]))
+        self.assertTrue(any(call == ["flatpak", "remotes", "--user", "--columns=name"] for call in calls))
+        self.assertIn("enabled and verified", app.status.get_text())
+        self.assertFalse(app.busy)
+        app.quit()
+
+        ns = load_tool("darth-store")
+        calls = []
+
+        def failed_verify(args, **kwargs):
+            args = list(args)
+            calls.append(args)
+            if args[:3] == ["pkexec", "pacman", "-S"]:
+                return result(0, "package manager returned success")
+            if args == ["pacman", "-Q", "flatpak"]:
+                return result(1, "", "package not found")
+            return result()
+
+        ns["subprocess"] = subprocess_stub(run=failed_verify)
+        ns["shutil_which"] = lambda name: None if name == "flatpak" else "/fake/" + name
+        app = start_app(ns, "Store")
+        app.enable_flathub()
+        self.assertIn("Flatpak is not installed", app.status.get_text())
+        self.assertFalse(any(call[:2] == ["flatpak", "remote-add"] for call in calls))
+        self.assertFalse(app.busy)
+        app.quit()
+
     def test_watchtower_metrics_theme_and_private_csv_export(self):
         ns = load_tool("darth-watchtower")
         sample = {
