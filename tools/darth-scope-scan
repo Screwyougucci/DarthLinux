@@ -27,8 +27,13 @@ try:
     network = ipaddress.ip_network(args.cidr, strict=False)
 except ValueError as exc:
     parser.error(f"invalid network: {exc}")
-if not isinstance(network, ipaddress.IPv4Network) or not network.is_private:
-    parser.error("blocked: only private IPv4 ranges are accepted")
+RFC1918 = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+if not isinstance(network, ipaddress.IPv4Network) or not any(network.subnet_of(allowed) for allowed in RFC1918):
+    parser.error("blocked: only RFC1918 private IPv4 lab ranges are accepted")
 if network.num_addresses > 256:
     parser.error("blocked: range exceeds /24; narrow the target scope")
 nmap = shutil.which("nmap")
