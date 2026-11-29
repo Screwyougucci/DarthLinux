@@ -476,7 +476,7 @@ class DarthFunctionalTests(unittest.TestCase):
         args = marker.read_text(encoding="utf-8")
         self.assertIn("--exclude=.*\\.tmp$", args)
         self.assertIn("--exclude-dir=.*/cache(/.*)?$", args)
-        self.assertIn("--follow-file-symlinks=no", args)
+        self.assertIn("--follow-file-symlinks=0", args)
 
     def test_av_scan_timeout_is_not_reported_clean(self):
         fake_command(self.bin, "systemctl", "exit 1")
