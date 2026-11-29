@@ -170,10 +170,10 @@ class AIManager(Gtk.Application):
             return
         repo = self.repo.get_text().strip()
         filename = self.filename.get_text().strip()
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", repo):
             self.status.set_text("Enter a valid Hugging Face repository ID in owner/repository format.")
             return
-        if not filename.endswith(".gguf") or "/" in filename or "\\" in filename or ".." in filename:
+        if not filename.endswith(".gguf") or filename.startswith("-") or "/" in filename or "\\" in filename or ".." in filename:
             self.status.set_text("Enter the exact GGUF filename only (no path).")
             return
         try:
