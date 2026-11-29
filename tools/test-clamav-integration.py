@@ -122,8 +122,10 @@ def main() -> int:
         require(stat.S_IMODE(quarantine_dir.stat().st_mode) == 0o700, "Quarantine directory permissions must be 0700.")
         require(stat.S_IMODE(manifest.stat().st_mode) == 0o600, "Quarantine manifest permissions must be 0600.")
         records = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
-        require(len(records) == 1, "Expected exactly one quarantine manifest record.")
-        record = records[0]
+        require(len(records) == 2, "Expected pending and completed quarantine manifest records.")
+        require(records[0].get("event") == "pending" and records[-1].get("event") == "quarantined",
+                "Quarantine manifest event sequence is incomplete.")
+        record = records[-1]
         quarantined_path = Path(record["quarantined"])
         expected_hash = hashlib.sha256(EICAR).hexdigest()
         require(record["signature"].startswith("Darth.Test.EICAR"), "Manifest signature does not match ClamAV's test signature.")
@@ -131,6 +133,14 @@ def main() -> int:
         require(Path(record["original"]) == infected, "Manifest does not preserve the original file path.")
         require(quarantined_path.is_file(), "Quarantined file is missing; it may have been deleted instead of moved.")
         require(quarantined_path.read_bytes() == EICAR, "Quarantine changed the original file contents.")
+
+        restored = run(
+            [sys.executable, TOOLS / "darth-sentinel", "--restore", quarantined_path.name],
+            env=env,
+        )
+        require(restored.returncode == 0, "Sentinel should restore a quarantined file with a valid manifest and hash.", restored)
+        require(infected.is_file() and infected.read_bytes() == EICAR,
+                "Quarantine recovery did not restore the exact original test bytes.")
 
         # The regular scan command must also use the real engine, report detections,
         # and leave files in place. It intentionally has no delete/quarantine option.
@@ -148,7 +158,7 @@ def main() -> int:
         require("No files will be automatically deleted or quarantined." in infected_result.stdout,
                 "darth-av-scan must clearly state its scan-only behavior.", infected_result)
         require(av_infected.exists(), "darth-av-scan must not delete or quarantine a detection.")
-        require((home / "darth-clamav-scan.log").is_file(), "darth-av-scan did not create its scan log.")
+        require(any(home.glob("darth-clamav-scan-*.log")), "darth-av-scan did not create a timestamped scan log.")
         args = clamscan_args.read_text(encoding="utf-8")
         require("--infected" in args and "--recursive" in args, "Apps did not invoke ClamAV with infected/recursive scan flags.")
 
