@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, Gio
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -507,6 +507,8 @@ class GtkBehaviorTests(unittest.TestCase):
                 return result(0, "Repository : extra\nName : firefox\nLicenses : MPL-2.0\n\nRepository : core\nName : linux\nLicenses : GPL-2.0-only\n")
             if args[:2] == ["pacman", "-Sp"]:
                 return result(0, "extra/vim 9.1-1\nextra/libfoo 1.2-1\n")
+            if args[:2] == ["pacman", "-Q"] and len(args) == 3:
+                return result(0, f"{args[2]} 9.1-1\n")
             if args[:2] == ["flatpak", "remotes"]:
                 return result(0, "flathub\n")
             return result(0, "simulated package operation\n")
@@ -538,6 +540,7 @@ class GtkBehaviorTests(unittest.TestCase):
         app.confirm_install("extra/vim", "Vim")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
         self.assertIn(["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", "extra/vim"], calls)
+        self.assertIn("Verified installed package: vim 9.1-1", app.status.get_text())
 
         app.confirm_flatpak("Firefox", "org.mozilla.firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
@@ -607,6 +610,14 @@ class GtkBehaviorTests(unittest.TestCase):
 
         ns["subprocess"] = subprocess_stub(run=fake_run)
         ns["shutil_which"] = lambda name: "/fake/" + name
+        fake_desktop = SimpleNamespace(
+            launch=lambda files, context: True,
+            get_name=lambda: "Firefox",
+        )
+        ns["Gio"] = SimpleNamespace(
+            ApplicationFlags=Gio.ApplicationFlags,
+            DesktopAppInfo=SimpleNamespace(new=lambda desktop_id: fake_desktop),
+        )
         ns["os"] = SimpleNamespace(path=SimpleNamespace(isfile=lambda path: path.endswith(".desktop")))
         app = start_app(ns, "Store")
         app.installed()
@@ -622,6 +633,8 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertEqual(launched_paths, ["/usr/share/applications/firefox.desktop"])
         app.test_launch("vim")
         self.assertIn("no launch test was claimed", app.status.get_text())
+        app.test_flatpak_launch("org.mozilla.firefox")
+        self.assertIn("Launch request accepted for Firefox", app.status.get_text())
 
         app.confirm_remove("firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.NO)
