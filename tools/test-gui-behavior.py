@@ -503,6 +503,7 @@ class GtkBehaviorTests(unittest.TestCase):
     def test_store_search_filters_official_repos_by_open_source_license_and_previews_dependencies(self):
         ns = load_tool("darth-store")
         calls = []
+        remote_output = {"value": "flathub https://dl.flathub.org/repo/\\n"}
 
         def fake_run(args, **kwargs):
             args = list(args)
@@ -581,6 +582,14 @@ class GtkBehaviorTests(unittest.TestCase):
                        "flathub", "org.mozilla.firefox"], calls)
         self.assertIn("Installed and verified Firefox", app.status.get_text())
         self.assertFalse(app.busy)
+
+        # A remote with the expected name but a different URL must not be trusted.
+        remote_output["value"] = "flathub https://evil.example/repo/\\n"
+        before = len(calls)
+        app.confirm_flatpak("Firefox", "org.mozilla.firefox")
+        DIALOGS[-1].respond(Gtk.ResponseType.YES)
+        self.assertIn("unexpected URL", app.status.get_text())
+        self.assertFalse(any(call[:2] == ["flatpak", "install"] for call in calls[before:]))
         app.quit()
 
     def test_store_aur_search_is_read_only_and_warns_about_unreviewed_build_scripts(self):
@@ -713,7 +722,7 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn(install, calls)
         self.assertLess(calls.index(["pacman", "-Q", "flatpak"]),
                         next(i for i, call in enumerate(calls) if call[:2] == ["flatpak", "remote-add"]))
-        self.assertTrue(any(call == ["flatpak", "remotes", "--user", "--columns=name"] for call in calls))
+        self.assertTrue(any(call == ["flatpak", "remotes", "--user", "--columns=name,url"] for call in calls))
         self.assertIn("enabled and verified", app.status.get_text())
         self.assertFalse(app.busy)
         app.quit()
