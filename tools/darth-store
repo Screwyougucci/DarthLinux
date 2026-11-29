@@ -745,6 +745,15 @@ class Store(Gtk.Application):
         dialog.connect("response", answer)
         dialog.present()
 
+    @staticmethod
+    def is_official_flathub_remote(output):
+        expected_url = "https://dl.flathub.org/repo"
+        for line in (output or "").splitlines():
+            fields = line.split()
+            if fields and fields[0] == "flathub":
+                return len(fields) >= 2 and fields[1].rstrip("/") == expected_url
+        return False
+
     def enable_flathub(self, *_):
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
@@ -785,12 +794,14 @@ class Store(Gtk.Application):
                 if add.returncode != 0:
                     raise RuntimeError((add.stderr or add.stdout or "Could not add Flathub.")[-8000:])
                 verify_remote = subprocess.run(
-                    ["flatpak", "remotes", "--user", "--columns=name"],
+                    ["flatpak", "remotes", "--user", "--columns=name,url"],
                     text=True, capture_output=True, timeout=60, check=False
                 )
-                if verify_remote.returncode != 0 or "flathub" not in verify_remote.stdout.split():
+                if (verify_remote.returncode != 0 or
+                        not self.is_official_flathub_remote(verify_remote.stdout)):
                     raise RuntimeError(
-                        "The remote-add command returned success, but Flathub could not be verified: " +
+                        "The remote-add command returned success, but the Flathub name and official URL "
+                        "could not be verified: " +
                         (verify_remote.stderr or verify_remote.stdout)[-3000:]
                     )
                 message = "Flathub is enabled and verified for this user. Apps are downloaded only when you choose to install them."
@@ -831,10 +842,11 @@ class Store(Gtk.Application):
 
             def worker():
                 try:
-                    remotes = subprocess.run(["flatpak", "remotes", "--user", "--columns=name"],
+                    remotes = subprocess.run(["flatpak", "remotes", "--user", "--columns=name,url"],
                                              text=True, capture_output=True, timeout=30, check=False)
-                    if remotes.returncode != 0 or "flathub" not in remotes.stdout.split():
-                        raise RuntimeError("Flathub is not enabled. Select Enable Flathub first.")
+                    if remotes.returncode != 0 or not self.is_official_flathub_remote(remotes.stdout):
+                        raise RuntimeError("The official Flathub remote is missing or has an unexpected URL. "
+                                           "Review the user-scoped Flathub remote before installing apps.")
                     result = subprocess.run(
                         ["flatpak", "install", "--user", "--noninteractive", "--assumeyes",
                          "flathub", app_id],
