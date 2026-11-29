@@ -416,6 +416,46 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertFalse((self.home / ".local/share/darth/quarantine").exists())
 
 
+
+    def test_av_scan_rejects_top_level_symlink(self):
+        real = self.root / "av-real.txt"
+        real.write_text("benign", encoding="utf-8")
+        link = self.root / "av-link.txt"
+        link.symlink_to(real)
+        result = run([TOOLS / "darth-av-scan", link], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("symbolic link", result.stderr.lower())
+        self.assertTrue(real.exists())
+
+    def test_av_scan_forwards_exclusions_and_timeout(self):
+        marker = self.root / "av-args.txt"
+        fake_command(self.bin, "systemctl", "exit 1")
+        fake_command(self.bin, "freshclam", "exit 1")
+        fake_command(self.bin, "clamscan", 'printf "%s\\n" "$*" > "$DARTH_AV_ARGS"; exit 0')
+        target = self.root / "av-dir"
+        target.mkdir()
+        result = run([TOOLS / "darth-av-scan", "--timeout", "15", "--exclude", ".*\\.tmp$",
+                      "--exclude-dir", ".*/cache(/.*)?$", target],
+                     env={**self.env, "DARTH_AV_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8")
+        self.assertIn("--exclude=.*\\.tmp$", args)
+        self.assertIn("--exclude-dir=.*/cache(/.*)?$", args)
+        self.assertIn("--follow-file-symlinks=no", args)
+
+    def test_av_scan_timeout_is_not_reported_clean(self):
+        fake_command(self.bin, "systemctl", "exit 1")
+        fake_command(self.bin, "freshclam", "exit 1")
+        fake_command(self.bin, "clamscan", "sleep 5; exit 0")
+        target = self.root / "slow-av.txt"
+        target.write_text("keep me", encoding="utf-8")
+        result = run([TOOLS / "darth-av-scan", "--timeout", "1", target],
+                     env=self.env, timeout=4)
+        self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
+        self.assertIn("timed out", result.stderr.lower())
+        self.assertTrue(target.exists())
+
+
     def test_real_clamav_eicar_detection_and_benign_false_positive_check(self):
         import glob
         clamscan = shutil.which("clamscan")
