@@ -49,43 +49,10 @@ Use conservative request rates. Do not run fuzzers against public services witho
 ### Antivirus examples
 
     darth-sentinel ~/Downloads
-    darth-sentinel ~/Downloads --exclude '.*\.tmp
-
-## Responsible use
-
-Only assess systems and wireless networks you own or have explicit written permission to test. Keep written scope, approved IP ranges/domains, test windows, rate limits, and emergency contacts. A tool's presence does not grant permission to use it.
-
-The dashboard is informational, not an intrusion-detection system. Antivirus and rootkit tools can miss threats and can produce false positives. Real-time antivirus scanning remains opt-in because of memory cost.
-
-## Build validation
-
-The ISO workflow resolves packages in a clean Arch Linux container. The optional toolkit installer is syntax-checked in CI; package installation is validated separately on an updated Arch host.
- --exclude-dir '.*/cache(/.*)?
-
-## Responsible use
-
-Only assess systems and wireless networks you own or have explicit written permission to test. Keep written scope, approved IP ranges/domains, test windows, rate limits, and emergency contacts. A tool's presence does not grant permission to use it.
-
-The dashboard is informational, not an intrusion-detection system. Antivirus and rootkit tools can miss threats and can produce false positives. Real-time antivirus scanning remains opt-in because of memory cost.
-
-## Build validation
-
-The ISO workflow resolves packages in a clean Arch Linux container. The optional toolkit installer is syntax-checked in CI; package installation is validated separately on an updated Arch host.
-
+    darth-sentinel ~/Downloads --exclude '.*\.tmp$' --exclude-dir '.*/cache(/.*)?$'
     darth-sentinel ~/Downloads --quarantine
     darth-sentinel --restore <quarantined-filename>
-    darth-av-scan --timeout 900 --exclude '.*\.tmp
-
-## Responsible use
-
-Only assess systems and wireless networks you own or have explicit written permission to test. Keep written scope, approved IP ranges/domains, test windows, rate limits, and emergency contacts. A tool's presence does not grant permission to use it.
-
-The dashboard is informational, not an intrusion-detection system. Antivirus and rootkit tools can miss threats and can produce false positives. Real-time antivirus scanning remains opt-in because of memory cost.
-
-## Build validation
-
-The ISO workflow resolves packages in a clean Arch Linux container. The optional toolkit installer is syntax-checked in CI; package installation is validated separately on an updated Arch host.
- ~/Downloads
+    darth-av-scan --timeout 900 --exclude '.*\.tmp$' ~/Downloads
 
 Sentinel stores quarantined files under `~/.local/share/darth/quarantine`, with a private manifest and SHA-256 checks. Restore refuses to overwrite an existing destination and refuses files whose hash no longer matches the manifest. Cross-filesystem moves are copied and verified before the source is removed. A pending manifest event is written before a move so an interrupted move can be recovered if the file reached quarantine.
 
@@ -101,4 +68,4 @@ The dashboard is informational, not an intrusion-detection system. Antivirus and
 
 ## Build validation
 
-The ISO workflow resolves packages in a clean Arch Linux container. The optional toolkit installer is syntax-checked in CI; package installation is validated separately on an updated Arch host.
+The ISO workflow resolves packages in a clean Arch Linux container. CI validates application behavior, the real ClamAV integration using a local harmless EICAR test signature, firewall configuration syntax, and the live OS profile. Package installation still needs validation on a real Arch host.
