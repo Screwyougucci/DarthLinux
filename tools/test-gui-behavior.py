@@ -494,7 +494,7 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertTrue(len(buttons(win)) >= 20)
         app.quit()
 
-    def test_store_search_filters_repositories_and_install_requires_confirmation(self):
+    def test_store_search_filters_official_repos_by_open_source_license_and_previews_dependencies(self):
         ns = load_tool("darth-store")
         calls = []
 
@@ -503,6 +503,10 @@ class GtkBehaviorTests(unittest.TestCase):
             calls.append(args)
             if args[:2] == ["pacman", "-Ss"]:
                 return result(0, "extra/firefox 130.0-1 [installed]\n    Fast browser\ncore/linux 6.10-1\n    Linux kernel\nchaotic-aur/unsafe 1.0-1\n    Third-party package\n")
+            if args[:2] == ["pacman", "-Si"]:
+                return result(0, "Repository : extra\nName : firefox\nLicenses : MPL-2.0\n\nRepository : core\nName : linux\nLicenses : GPL-2.0-only\n")
+            if args[:2] == ["pacman", "-Sp"]:
+                return result(0, "extra/vim 9.1-1\nextra/libfoo 1.2-1\n")
             if args[:2] == ["flatpak", "remotes"]:
                 return result(0, "flathub\n")
             return result(0, "simulated package operation\n")
@@ -511,29 +515,126 @@ class GtkBehaviorTests(unittest.TestCase):
         ns["shutil_which"] = lambda name: "/fake/" + name
         app = start_app(ns, "Store")
 
+        self.assertTrue(ns["Store"].is_open_source_license("GPL-3.0-or-later AND MIT"))
+        self.assertFalse(ns["Store"].is_open_source_license("custom"))
         app.entry.set_text("browser")
         app.search()
-        self.assertIn("2 matching apps/packages", app.status.get_text())
+        self.assertIn("2 packages with recognized open-source licenses", app.status.get_text())
         flattened = " ".join(
             w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label)
         )
         self.assertIn("firefox", flattened)
         self.assertIn("linux", flattened)
+        self.assertIn("MPL-2.0", flattened)
         self.assertNotIn("unsafe", flattened)
 
         before = len(calls)
         app.confirm_install("extra/vim", "Vim")
+        self.assertEqual(calls[-1][:2], ["pacman", "-Sp"])
+        self.assertIn("extra/libfoo", DIALOGS[-1].secondary)
         DIALOGS[-1].respond(Gtk.ResponseType.NO)
-        self.assertEqual(len(calls), before, "Declining install must not execute package-manager commands.")
+        self.assertFalse(any(call[:3] == ["pkexec", "pacman", "-S"] for call in calls[before:]))
 
         app.confirm_install("extra/vim", "Vim")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
-        self.assertIn(["pkexec", "pacman", "-S", "--needed", "--", "extra/vim"], calls)
+        self.assertIn(["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", "extra/vim"], calls)
 
         app.confirm_flatpak("Firefox", "org.mozilla.firefox")
         DIALOGS[-1].respond(Gtk.ResponseType.YES)
         self.assertIn(["flatpak", "install", "--user", "--noninteractive", "flathub", "org.mozilla.firefox"], calls)
         self.assertFalse(app.busy)
+        app.quit()
+
+    def test_store_aur_search_is_read_only_and_warns_about_unreviewed_build_scripts(self):
+        import io
+        import json
+        import urllib.parse
+
+        ns = load_tool("darth-store")
+        calls = []
+        payload = {
+            "type": "search",
+            "results": [{
+                "Name": "sample-aur", "Version": "1.2-1",
+                "Description": "Community test package", "Maintainer": "maintainer",
+                "NumVotes": 42, "OutOfDate": None,
+            }],
+        }
+        response = io.BytesIO(json.dumps(payload).encode("utf-8"))
+        requested = []
+        ns["urllib"] = SimpleNamespace(
+            parse=urllib.parse,
+            request=SimpleNamespace(
+                Request=lambda url, headers: requested.append((url, headers)) or url,
+                urlopen=lambda request, timeout: response,
+            ),
+        )
+        ns["subprocess"] = subprocess_stub(run=lambda args, **kwargs: calls.append(list(args)) or result())
+        app = start_app(ns, "Store")
+        app.source_selector.set_selected(1)
+        app.entry.set_text("sample aur")
+        app.search()
+
+        labels = " ".join(w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label))
+        self.assertIn("sample-aur", labels)
+        self.assertIn("not thoroughly vetted", labels)
+        self.assertIn("License and build scripts are not independently verified", labels)
+        self.assertIn("42 votes", labels)
+        self.assertEqual(requested[0][0], "https://aur.archlinux.org/rpc/v5/search/sample%20aur?by=name-desc")
+        self.assertTrue(any(isinstance(w, Gtk.LinkButton) and "sample-aur" in w.get_uri()
+                            for w in widgets(app.results)))
+        self.assertFalse(any(b.get_label() in ("Install…", "Install from AUR")
+                             for b in buttons(app.results)))
+        self.assertEqual(calls, [], "AUR search must not run Pacman, makepkg, or downloaded build scripts.")
+        app.quit()
+
+    def test_store_installed_listing_launch_check_and_safe_removal(self):
+        ns = load_tool("darth-store")
+        calls = []
+
+        def fake_run(args, **kwargs):
+            args = list(args)
+            calls.append(args)
+            if args == ["pacman", "-Q"]:
+                return result(0, "firefox 130.0-1\nvim 9.1-1\n")
+            if args[:2] == ["flatpak", "list"]:
+                return result(0, "org.mozilla.firefox\tFirefox\t1.0\n")
+            if args == ["pacman", "-Ql", "firefox"]:
+                return result(0, "firefox /usr/share/applications/firefox.desktop\n")
+            if args == ["pacman", "-Ql", "vim"]:
+                return result(0, "vim /usr/bin/vim\n")
+            return result(0, "simulated operation\n")
+
+        ns["subprocess"] = subprocess_stub(run=fake_run)
+        ns["shutil_which"] = lambda name: "/fake/" + name
+        app = start_app(ns, "Store")
+        app.installed()
+        labels = " ".join(w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label))
+        self.assertIn("firefox", labels)
+        self.assertIn("vim", labels)
+        self.assertIn("Firefox", labels)
+
+        app.launch_desktop_file = lambda path: (True, "Firefox")
+        app.test_launch("firefox")
+        self.assertIn("Launch request accepted", app.status.get_text())
+        app.test_launch("vim")
+        self.assertIn("no launch test was claimed", app.status.get_text())
+
+        app.confirm_remove("firefox")
+        DIALOGS[-1].respond(Gtk.ResponseType.NO)
+        self.assertNotIn(["pkexec", "pacman", "-R", "--noconfirm", "--", "firefox"], calls)
+        app.confirm_remove("firefox")
+        DIALOGS[-1].respond(Gtk.ResponseType.YES)
+        self.assertIn(["pkexec", "pacman", "-R", "--noconfirm", "--", "firefox"], calls)
+
+        app.confirm_flatpak_remove("Firefox", "org.mozilla.firefox")
+        DIALOGS[-1].respond(Gtk.ResponseType.YES)
+        self.assertIn(["flatpak", "uninstall", "--user", "--noninteractive", "--assumeyes",
+                       "org.mozilla.firefox"], calls)
+        before = len(calls)
+        app.confirm_flatpak_remove("Bad app", "--delete-data")
+        self.assertIn("Invalid Flatpak application ID", app.status.get_text())
+        self.assertEqual(len(calls), before)
         app.quit()
 
     def test_watchtower_metrics_theme_and_private_csv_export(self):
