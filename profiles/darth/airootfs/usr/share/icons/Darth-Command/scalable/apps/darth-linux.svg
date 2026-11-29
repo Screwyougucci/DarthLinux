@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs><linearGradient id="shell" x2="1" y2="1"><stop stop-color="#28384b"/><stop offset=".55" stop-color="#101722"/><stop offset="1" stop-color="#080b10"/></linearGradient><linearGradient id="blade" x2="0" y2="1"><stop stop-color="#ff6a7e"/><stop offset="1" stop-color="#a91e37"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="4" y="4" width="120" height="120" rx="28" fill="url(#shell)" stroke="#52647b" stroke-width="2"/>
+<path d="M64 13 108 38 100 86 64 115 28 86 20 38Z" fill="none" stroke="url(#blade)" stroke-width="5" stroke-linejoin="round"/>
+<path d="M64 28 91 44 86 78 64 98 42 78 37 44Z" fill="#101722" stroke="#e6edf6" stroke-opacity=".8" stroke-width="2"/>
+<path d="M64 28V98M37 63H91" stroke="#f1a64a" stroke-width="2" opacity=".9" filter="url(#glow)"/>
+<path d="M50 63 64 48 78 63 64 78Z" fill="none" stroke="#ff6a7e" stroke-width="3"/>
+</svg>

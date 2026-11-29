@@ -45,7 +45,7 @@ if not wallpaper.is_file():
 
 greeter = PROFILE / "etc/lightdm/lightdm-gtk-greeter.conf"
 greeter_text = greeter.read_text(encoding="utf-8")
-for setting in ("theme-name=adw-gtk3-dark", "icon-theme-name=Adwaita", "background=/usr/share/backgrounds/darth-linux/wallpaper.svg"):
+for setting in ("theme-name=Darth-Command", "icon-theme-name=Darth-Command", "background=/usr/share/backgrounds/darth-linux/wallpaper.svg"):
     if setting not in greeter_text:
         sys.exit(f"LightDM greeter is missing setting: {setting}")
 
@@ -54,7 +54,7 @@ for gtk_settings in (
     PROFILE / "etc/skel/.config/gtk-4.0/settings.ini",
 ):
     settings_text = gtk_settings.read_text(encoding="utf-8")
-    if "gtk-theme-name=adw-gtk3-dark" not in settings_text or "gtk-application-prefer-dark-theme=true" not in settings_text:
+    if "gtk-theme-name=Darth-Command" not in settings_text or "gtk-application-prefer-dark-theme=true" not in settings_text:
         sys.exit(f"GTK theme defaults are incomplete in {gtk_settings.relative_to(ROOT)}")
 
 terminal = PROFILE / "etc/skel/.config/xfce4/terminal/terminalrc"
@@ -111,7 +111,7 @@ files_wrapper = (ROOT / "tools/darth-files").read_text(encoding="utf-8")
 for token in ("--icon=darth-linux", "DARTH // TERMINAL"):
     if token not in terminal_wrapper:
         sys.exit(f"Darth Terminal branding regression: missing {token}")
-if "GTK_THEME=adw-gtk3-dark" not in files_wrapper or "exec thunar" not in files_wrapper:
+if "GTK_THEME=Darth-Command" not in files_wrapper or "exec thunar" not in files_wrapper:
     sys.exit("Darth Files must launch Thunar with the Darth GTK theme.")
 for app_path in (ROOT / "tools/darth-settings", ROOT / "tools/darth-control-center"):
     app_source = app_path.read_text(encoding="utf-8")
@@ -188,4 +188,36 @@ control = (ROOT / "tools/darth-control-center").read_text(encoding="utf-8").lowe
 if "permission denied" not in control or "unknown (administrator permission required)" not in control:
     sys.exit("Control Center firewall permission handling regression.")
 
+security_installer = (ROOT / "scripts/install-security-tools.sh").read_text(encoding="utf-8")
+for token in ("set -Eeuo pipefail", "pacman -Syu --needed", "ffuf", "mitmproxy", "testssl.sh", "read -r -p", "explicit written permission"):
+    if token not in security_installer:
+        sys.exit(f"Security toolkit installer regression: missing {token}")
+security_docs = (ROOT / "docs/SECURITY-TOOLKIT.md").read_text(encoding="utf-8")
+for token in ("arp-scan", "ffuf", "mitmproxy", "testssl.sh", "written permission", "does not launch scans"):
+    if token not in security_docs:
+        sys.exit(f"Security toolkit documentation regression: missing {token}")
+for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/skel/.config/gtk-4.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-3.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-4.0/gtk.css"):
+    css = css_path.read_text(encoding="utf-8")
+    for token in ("#0a0d12", "#d52b49", "#f1a64a", "darth_muted"):
+        if token not in css:
+            sys.exit(f"Darth visual theme regression in {css_path.relative_to(ROOT)}: missing {token}")
+
+panel = PROFILE / "etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+panel_text = panel.read_text(encoding="utf-8")
+for token in ('value="44"', 'value="24"', 'value="COMMAND"', "darth-linux", "%a %d %b"):
+    if token not in panel_text:
+        sys.exit(f"Darth panel design regression: missing {token}")
+theme_root = PROFILE / "usr/share/themes/Darth-Command"
+icon_theme = PROFILE / "usr/share/icons/Darth-Command"
+for required in (theme_root / "index.theme", theme_root / "gtk-3.0/gtk.css",
+                 theme_root / "gtk-4.0/gtk.css", icon_theme / "index.theme",
+                 icon_theme / "scalable/apps/darth-linux.svg"):
+    if not required.is_file():
+        sys.exit(f"Missing original Darth Command theme asset: {required.relative_to(ROOT)}")
+install_script = (ROOT / "scripts/install-custom-tools.sh").read_text(encoding="utf-8")
+for token in ("THEME_SOURCE", "ICON_THEME_SOURCE", "Darth-Command", "gtk-update-icon-cache"):
+    if token not in install_script:
+        sys.exit(f"Installed-system theme deployment regression: missing {token}")
+if (ROOT / "mobile/ipod-touch-7").exists():
+    sys.exit("Legacy iPod Touch 7 edition must not be included in the main Darth Linux tree.")
 print(f"Darth desktop checks passed: {len(xml_files)} XML configs, {len(svg_files)} SVG icons, theme, installer and dashboard regressions.")

@@ -1,9 +1,27 @@
-name: Build Darth Linux ISO
+name: Validate Darth Linux and build ISO on demand
 
 on:
   workflow_dispatch:
-  push:
+    inputs:
+      build_iso:
+        description: "Build and upload an ISO after validation"
+        required: false
+        type: boolean
+        default: false
+  pull_request:
     branches: [main]
+    paths:
+      - "build.sh"
+      - "VERSION"
+      - "README.md"
+      - "docs/**"
+      - "profiles/**"
+      - "tools/**"
+      - "packaging/**"
+      - "scripts/**"
+      - ".github/workflows/build-iso.yml"
+  push:
+    branches: [main, "upgrade/ui-security-toolkit-2026"]
     paths:
       - "build.sh"
       - "VERSION"
@@ -19,23 +37,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: darth-linux-iso-${{ github.ref }}
+  group: darth-linux-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  build-iso:
+  validate:
+    name: Full application and configuration checks (no ISO build)
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: read
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Show available disk
-        run: df -h
-
-      - name: Build in a privileged Arch Linux container
+      - name: Validate all applications in Arch Linux container
         run: |
           docker pull archlinux:latest
           docker run --privileged --rm \
@@ -43,24 +57,58 @@ jobs:
             -w /src \
             archlinux:latest \
             bash -euo pipefail -c '
-              pacman -Syu --noconfirm archiso git python nftables desktop-file-utils librsvg
-              python -m py_compile \
-                tools/darth-ai-manager tools/darth-audit tools/darth-center \
-                tools/darth-control-center tools/darth-driver-manager \
-                tools/darth-hwcheck tools/darth-privacy tools/darth-proxy \
-                tools/darth-recovery tools/darth-scope-scan tools/darth-sentinel \
-                tools/darth-settings tools/darth-store tools/darth-watchtower tools/darth-notes tools/check-desktop-config.py
-              for f in tools/darth-av-scan tools/darth-guardian tools/darth-lockdown tools/darth-redlab tools/darth-installer tools/darth-terminal tools/darth-files tools/darth-installer-session; do bash -n "$f"; done
+              pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus clamav nmap
+              python tools/check-apps.py
+              python tools/test-apps.py
+              xvfb-run -a dbus-run-session -- python tools/test-gui-behavior.py
+              python tools/test-os-profile.py
+              python tools/test-clamav-integration.py
+              python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py
               for f in packaging/*.desktop; do desktop-file-validate "$f"; done
-              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
               python tools/darth-hwcheck --self-test
               python tools/check-store-catalog.py
               python tools/check-desktop-config.py
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
+              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
+            '
+
+  build-iso:
+    name: Build and upload ISO after validation
+    if: github.event_name == 'workflow_dispatch' && inputs.build_iso
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Show available disk
+        run: df -h
+
+      - name: Build ISO in a privileged Arch Linux container
+        run: |
+          docker pull archlinux:latest
+          docker run --privileged --rm -e DARTH_CI_SERIAL_CONSOLE=1 \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm archiso git python nftables desktop-file-utils librsvg
               bash ./build.sh
               test -n "$(find out -maxdepth 1 -type f -name "*.iso" -print -quit)"
               sha256sum out/*.iso > out/SHA256SUMS
             '
+
+      - name: Install QEMU and UEFI firmware for boot testing
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf
+
+      - name: Boot the live ISO in BIOS and UEFI virtual machines
+        run: |
+          ISO="$(find out -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$ISO"
+          bash tools/test-iso-boot.sh "$ISO"
 
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

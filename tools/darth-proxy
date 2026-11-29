@@ -264,6 +264,12 @@ class ProxyApp(Gtk.Application):
 
     def start_browser(self, cfg, session):
         username = self.effective_username(cfg, session)
+        if cfg["type"] == "http" and username:
+            raise ValueError(
+                "Firefox does not accept HTTP proxy credentials from user.js preferences. "
+                "Use provider IP allowlisting or an unauthenticated HTTP endpoint for browser sessions. "
+                "The Test button can still verify username/password credentials with curl."
+            )
         slug = re.sub(r"[^a-z0-9-]+", "-", cfg["name"].lower()).strip("-")[:24] or "proxy"
         profile_dir = PROFILE_ROOT / ("darth-proxy-" + slug + "-" + session)
         profile_dir.mkdir(parents=True, exist_ok=True)
@@ -298,5 +304,6 @@ class ProxyApp(Gtk.Application):
         subprocess.Popen(["firefox", "--no-remote", "--profile", str(profile_dir)])
         self.status.set_text("Launched '" + cfg["name"] + "' in a dedicated Firefox profile. Session token: " + session + ". Close previous proxy Firefox windows when switching or rotating.")
 
-app = ProxyApp()
-app.run(None)
+if __name__ == "__main__":
+    app = ProxyApp()
+    app.run(None)

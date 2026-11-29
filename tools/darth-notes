@@ -270,4 +270,5 @@ class Notes(Gtk.Application):
         return True
 
 
-Notes().run(None)
+if __name__ == "__main__":
+    Notes().run(None)

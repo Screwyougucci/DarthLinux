@@ -41,6 +41,19 @@ if [[ -d "$TMP_PROFILE/efiboot/loader/entries" ]]; then
   done
 fi
 
+# Add a serial console only to CI boot-test images so headless QEMU can verify
+# that the actual live system reaches its graphical services.
+if [[ -v DARTH_CI_SERIAL_CONSOLE && "$DARTH_CI_SERIAL_CONSOLE" == "1" ]]; then
+  for cfg in "$TMP_PROFILE"/syslinux/*.cfg; do
+    [[ -f "$cfg" ]] || continue
+    sed -i '/^[[:space:]]*APPEND[[:space:]]/ s/$/ console=ttyS0,115200n8 systemd.show_status=1/' "$cfg"
+  done
+  for entry in "$TMP_PROFILE"/efiboot/loader/entries/*.conf; do
+    [[ -f "$entry" ]] || continue
+    sed -i '/^[[:space:]]*options[[:space:]]/ s/$/ console=ttyS0,115200n8 systemd.show_status=1/' "$entry"
+  done
+fi
+
 # Bake the project's original command-line and GTK tools into the live image.
 BIN_DIR="$TMP_PROFILE/airootfs/usr/local/bin"
 APP_DIR="$TMP_PROFILE/airootfs/usr/share/applications"

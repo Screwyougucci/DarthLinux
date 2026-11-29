@@ -1,16 +1,53 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ $# -gt 1 ]]; then echo "Usage: darth-av-scan [path/to/scan]" >&2; exit 2; fi
-if [[ $# -eq 0 ]]; then
-  [[ -t 0 ]] || { echo "Usage: darth-av-scan /path/to/scan" >&2; exit 2; }
-  read -r -p "File or folder to scan: " TARGET
-else
-  TARGET="$1"
+
+TIMEOUT_SECONDS="${DARTH_AV_SCAN_TIMEOUT:-3600}"
+EXCLUDES=()
+EXCLUDE_DIRS=()
+TARGET=""
+
+usage() {
+  echo "Usage: darth-av-scan [--timeout seconds] [--exclude regex] [--exclude-dir regex] /path/to/scan"
+}
+
+while (($#)); do
+  case "$1" in
+    --timeout)
+      (($# >= 2)) || { echo "Missing value for --timeout." >&2; exit 2; }
+      TIMEOUT_SECONDS="$2"; shift 2 ;;
+    --exclude)
+      (($# >= 2)) || { echo "Missing value for --exclude." >&2; exit 2; }
+      EXCLUDES+=("$2"); shift 2 ;;
+    --exclude-dir)
+      (($# >= 2)) || { echo "Missing value for --exclude-dir." >&2; exit 2; }
+      EXCLUDE_DIRS+=("$2"); shift 2 ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --)
+      shift
+      (($# == 1)) || { usage >&2; exit 2; }
+      TARGET="$1"; shift ;;
+    -*)
+      echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *)
+      [[ -z "$TARGET" ]] || { usage >&2; exit 2; }
+      TARGET="$1"; shift ;;
+  esac
+done
+
+[[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "--timeout must be a positive integer." >&2; exit 2; }
+if [[ -z "$TARGET" ]]; then
+  [[ -t 0 ]] || { usage >&2; exit 2; }
+  read -r -p "File or folder to scan: " TARGET || { echo "Cancelled." >&2; exit 130; }
 fi
 [[ -n "$TARGET" ]] || { echo "No scan target supplied." >&2; exit 2; }
-command -v clamscan >/dev/null 2>&1 || { echo "ClamAV is not installed." >&2; exit 1; }
-TARGET="$(realpath -- "$TARGET")"
+[[ ! -L "$TARGET" ]] || { echo "Refusing a top-level symbolic link; select its real target explicitly." >&2; exit 1; }
 [[ -e "$TARGET" ]] || { echo "Target does not exist: $TARGET" >&2; exit 1; }
+TARGET="$(realpath -- "$TARGET")"
+[[ -f "$TARGET" || -d "$TARGET" ]] || { echo "Target must be a regular file or directory." >&2; exit 1; }
+command -v clamscan >/dev/null 2>&1 || { echo "ClamAV is not installed." >&2; exit 1; }
+command -v timeout >/dev/null 2>&1 || { echo "The coreutils timeout command is required." >&2; exit 1; }
+
 echo "Checking ClamAV signature updater..."
 latest_db=0
 for db in /var/lib/clamav/*.cvd /var/lib/clamav/*.cld; do
@@ -22,6 +59,7 @@ now="$(date +%s)"
 UPDATE_STAMP="$HOME/.cache/darth-linux/clamav-last-update-attempt"
 last_attempt=0
 [[ -f "$UPDATE_STAMP" ]] && read -r last_attempt < "$UPDATE_STAMP" || true
+[[ "$last_attempt" =~ ^[0-9]+$ ]] || last_attempt=0
 if (( latest_db > 0 && now - latest_db < 3600 )); then
   echo "Signature database was updated within the last hour; skipping another CDN check."
 elif systemctl is-active --quiet clamav-freshclam.service || systemctl is-active --quiet clamav-freshclam-once.timer; then
@@ -31,26 +69,36 @@ elif (( last_attempt > 0 && now - last_attempt < 3600 )); then
 elif [[ $EUID -eq 0 ]]; then
   mkdir -p "$(dirname "$UPDATE_STAMP")"
   printf '%s\n' "$now" > "$UPDATE_STAMP"
-  freshclam || echo "Warning: signature update failed; using the installed database." >&2
+  timeout --signal=TERM --kill-after=5s 120s freshclam || echo "Warning: signature update failed or timed out; using the installed database." >&2
 elif command -v sudo >/dev/null 2>&1; then
   echo "Administrator permission is needed to update the system-wide signature database."
   mkdir -p "$(dirname "$UPDATE_STAMP")"
   printf '%s\n' "$now" > "$UPDATE_STAMP"
-  sudo freshclam || echo "Warning: signature update failed or was declined; using the installed database." >&2
+  sudo timeout --signal=TERM --kill-after=5s 120s freshclam || echo "Warning: signature update failed, timed out, or was declined; using the installed database." >&2
 else
   echo "Warning: cannot update system-wide signatures without administrator permission; using the installed database." >&2
 fi
+
 echo "Scanning: $TARGET"
 echo "No files will be automatically deleted or quarantined."
+SCAN_LOG="$HOME/darth-clamav-scan-$(date +%Y%m%d-%H%M%S).log"
+SCAN_COMMAND=(clamscan --infected --recursive --follow-dir-symlinks=0 --follow-file-symlinks=0 --log="$SCAN_LOG")
+for pattern in "${EXCLUDES[@]}"; do SCAN_COMMAND+=("--exclude=$pattern"); done
+for pattern in "${EXCLUDE_DIRS[@]}"; do SCAN_COMMAND+=("--exclude-dir=$pattern"); done
+SCAN_COMMAND+=(-- "$TARGET")
+
 set +e
-clamscan --infected --recursive --log="$HOME/darth-clamav-scan.log" -- "$TARGET"
+timeout --signal=TERM --kill-after=10s "${TIMEOUT_SECONDS}s" "${SCAN_COMMAND[@]}"
 status=$?
 set -e
 if [[ $status -eq 0 ]]; then
   echo "Scan complete: no detections."
 elif [[ $status -eq 1 ]]; then
-  echo "Scan complete: detections found. Review $HOME/darth-clamav-scan.log; do not open flagged files."
+  echo "Scan complete: detections found. Review $SCAN_LOG; do not open flagged files."
+elif [[ $status -eq 124 || $status -eq 137 ]]; then
+  echo "Scan timed out after $TIMEOUT_SECONDS seconds; results are incomplete." >&2
+  exit 124
 else
-  echo "ClamAV scan failed (exit $status). Check the log and signature database." >&2
+  echo "ClamAV scan failed or was interrupted (exit $status). Results are incomplete; check $SCAN_LOG." >&2
 fi
 exit "$status"

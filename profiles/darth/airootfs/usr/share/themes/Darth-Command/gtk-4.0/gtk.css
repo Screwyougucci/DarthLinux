@@ -1,0 +1,33 @@
+/* Darth Command GTK4 theme — consistent with the GTK3 desktop */
+@define-color window_bg_color #0a0d12;
+@define-color window_fg_color #edf1f7;
+@define-color view_bg_color #10151d;
+@define-color view_fg_color #edf1f7;
+@define-color headerbar_bg_color #111823;
+@define-color headerbar_fg_color #edf1f7;
+@define-color card_bg_color #151e2a;
+@define-color card_fg_color #edf1f7;
+@define-color dialog_bg_color #111823;
+@define-color dialog_fg_color #edf1f7;
+@define-color accent_bg_color #a91e37;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #d52b49;
+@define-color destructive_bg_color #7d1d31;
+@define-color destructive_fg_color #ffffff;
+@define-color darth_line #344357;
+@define-color darth_signal #f1a64a;
+@define-color darth_muted #91a0b3;
+window, dialog { background: #0a0d12; color: #edf1f7; }
+headerbar { background: #111823; color: #edf1f7; border-bottom: 1px solid @darth_line; }
+button { background: linear-gradient(to bottom, #202b39, #17212d); color: #edf1f7; border: 1px solid @darth_line; border-radius: 9px; padding: 8px 13px; }
+button:hover { background: #263548; border-color: #64768e; }
+button:active, button:checked, button.suggested-action { background: #922039; border-color: #d52b49; color: #fff; }
+entry, textview, dropdown, listview, columnview { background: #10151d; color: #edf1f7; border: 1px solid @darth_line; border-radius: 8px; }
+entry:focus, textview:focus { border-color: @darth_signal; }
+.sidebar, navigation-sidebar { background: #111823; color: #edf1f7; }
+row:selected, .sidebar row:selected { background: alpha(#d52b49, .28); color: #fff; }
+progressbar trough { background: #202a37; border-radius: 8px; }
+progressbar progress, scale highlight { background: #d52b49; }
+switch:checked { background: #d52b49; }
+tooltip { background: #080b10; color: #edf1f7; border: 1px solid @darth_line; }
+.dim-label { color: #91a0b3; }

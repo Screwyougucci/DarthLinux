@@ -82,7 +82,7 @@ class App(Gtk.Application):
   display=Gdk.Display.get_default()
   if not display:return
   if self.css_provider is not None:Gtk.StyleContext.remove_provider_for_display(display,self.css_provider)
-  self.css_provider=Gtk.CssProvider();self.css_provider.load_from_data(f"window {{background:{bg};color:#eee}} label {{color:#eee}} .title-1 {{color:{accent};font-weight:800}} frame {{background:{panel};border:1px solid {accent};border-radius:10px;padding:8px}} button {{padding:8px}}".encode())
+  self.css_provider=Gtk.CssProvider();self.css_provider.load_from_data(f"window {{background:{bg};color:#eee;}} label {{color:#eee;}} .title-1 {{color:{accent};font-weight:800;}} frame {{background:{panel};border:1px solid {accent};border-radius:10px;padding:8px;}} button {{padding:8px;}}".encode())
   Gtk.StyleContext.add_provider_for_display(display,self.css_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
  def refresh(self):
   if self.refreshing:return True
@@ -123,4 +123,5 @@ class App(Gtk.Application):
    self.show_message("Report export failed",str(exc))
    return
   self.show_message("Report exported",f"{path}\nSaved with owner-only permissions. Review before sharing: reports may reveal host and security state.")
-App().run(None)
+if __name__ == "__main__":
+    App().run(None)

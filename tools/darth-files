@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-export GTK_THEME=adw-gtk3-dark
+export GTK_THEME=Darth-Command
 exec thunar "$@"

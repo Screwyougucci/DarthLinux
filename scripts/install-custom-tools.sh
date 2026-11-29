@@ -40,6 +40,12 @@ for desktop in "${desktop_entries[@]}"; do
   install -Dm644 "$source_file" "/usr/share/applications/$desktop"
 done
 
+THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/themes/Darth-Command"
+install -d /usr/share/themes
+cp -a "$THEME_SOURCE" /usr/share/themes/Darth-Command
+ICON_THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/icons/Darth-Command"
+install -d /usr/share/icons
+cp -a "$ICON_THEME_SOURCE" /usr/share/icons/Darth-Command
 ICON_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/icons/hicolor/scalable/apps"
 install -d /usr/share/icons/hicolor/scalable/apps
 for icon in "$ICON_SOURCE"/*.svg; do
@@ -65,6 +71,8 @@ if [[ -n "${SUDO_USER:-}" ]] && getent passwd "$SUDO_USER" >/dev/null; then
   install -d -o "$SUDO_USER" -g "$user_group" "$user_home/.config"
   cp -an /etc/skel/.config/. "$user_home/.config/"
   for relative in gtk-3.0/settings.ini gtk-4.0/settings.ini \
+      gtk-3.0/gtk.css gtk-4.0/gtk.css \
+      xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml \
       xfce4/terminal/terminalrc \
       xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
       xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml \
@@ -100,6 +108,7 @@ NoDisplay=true
 StartupNotify=false
 EOF
 
+gtk-update-icon-cache -f /usr/share/icons/Darth-Command >/dev/null 2>&1 || true
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 systemctl set-default graphical.target
 systemctl enable NetworkManager.service nftables.service lightdm.service

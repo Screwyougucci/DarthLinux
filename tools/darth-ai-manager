@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import time
 import urllib.request
+import threading
 from pathlib import Path
 import gi
 
@@ -277,5 +278,6 @@ class AIManager(Gtk.Application):
         else:
             self.server_status.set_text("Local inference server: stopped")
 
-app = AIManager()
-app.run(None)
+if __name__ == "__main__":
+    app = AIManager()
+    app.run(None)
