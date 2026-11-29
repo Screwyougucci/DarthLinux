@@ -866,7 +866,7 @@ class Store(Gtk.Application):
                 GLib.idle_add(self.show_install_confirmation, package,
                               display_name or package, license_text,
                               dependencies[:60], len(dependencies))
-            except (OSError, subprocess.TimeoutExpired) as exc:
+            except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
                 GLib.idle_add(self.finish_operation, "Dependency preview failed: " + str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
