@@ -518,7 +518,11 @@ class GtkBehaviorTests(unittest.TestCase):
         app = start_app(ns, "Store")
 
         self.assertTrue(ns["Store"].is_open_source_license("GPL-3.0-or-later AND MIT"))
+        self.assertTrue(ns["Store"].is_open_source_license("BSD-3-Clause"))
         self.assertFalse(ns["Store"].is_open_source_license("custom"))
+        self.assertFalse(ns["Store"].is_open_source_license("GPL-private-custom"))
+        self.assertFalse(ns["Store"].is_open_source_license("BSL-1.0"))
+        self.assertFalse(ns["Store"].is_open_source_license("OFL-1.1"))
         app.entry.set_text("browser")
         app.search()
         self.assertIn("2 packages with recognized open-source licenses", app.status.get_text())
