@@ -53,6 +53,10 @@ class DarthFunctionalTests(unittest.TestCase):
         wide = run([TOOLS / "darth-scope-scan", "10.0.0.0/8"], env=self.env)
         self.assertNotEqual(wide.returncode, 0)
         self.assertIn("exceeds /24", wide.stderr + wide.stdout)
+        for special in ("127.0.0.1/32", "169.254.0.0/24", "0.0.0.0/24"):
+            blocked = run([TOOLS / "darth-scope-scan", special], env=self.env)
+            self.assertNotEqual(blocked.returncode, 0, special)
+            self.assertIn("RFC1918 private", blocked.stderr + blocked.stdout)
 
     def test_scope_scan_authorized_private_lab_invokes_nmap_safely(self):
         marker = self.root / "nmap-args.txt"
