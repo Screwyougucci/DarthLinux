@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Darth Recovery: user-selected backup and cautious restore."""
 import argparse
+import os
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 parser = argparse.ArgumentParser(
@@ -42,12 +44,24 @@ if args.cmd == "backup":
     if archive == source or (source.is_dir() and source in archive.parents):
         sys.exit("Archive must be outside the source; refusing to overwrite or back up itself.")
     archive.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix="." + archive.name + ".", suffix=".partial", dir=archive.parent
+    )
+    os.close(fd)
     try:
-        with tarfile.open(archive, "w:gz") as stream:
+        with tarfile.open(temporary_name, "w:gz") as stream:
             stream.add(source, arcname=source.name, recursive=True)
+        # Hard-link creation is atomic and refuses to replace a destination
+        # created by another process after the initial existence check.
+        os.link(temporary_name, archive)
+        print(f"Backup created: {archive}")
     except (OSError, tarfile.TarError) as exc:
         sys.exit(f"Backup failed: {exc}")
-    print(f"Backup created: {archive}")
+    finally:
+        try:
+            os.unlink(temporary_name)
+        except FileNotFoundError:
+            pass
 else:
     archive = Path(args.archive).expanduser().resolve()
     destination = Path(args.destination).expanduser().resolve()
