@@ -323,6 +323,85 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("Usage: darth-av-scan", result.stderr)
 
+
+    def test_sentinel_refuses_top_level_symlink(self):
+        real = self.root / "real.txt"
+        real.write_text("benign fixture", encoding="utf-8")
+        link = self.root / "linked.txt"
+        link.symlink_to(real)
+        fake_command(self.bin, "clamscan", "exit 0")
+        result = run([TOOLS / "darth-sentinel", link], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("symlink", result.stderr.lower())
+        self.assertTrue(real.exists())
+
+    def test_sentinel_exclusions_are_forwarded_to_clamav(self):
+        marker = self.root / "clam-args.txt"
+        fake_command(self.bin, "clamscan", 'printf "%s\\n" "$@" > "$DARTH_CLAM_ARGS"\\nexit 0')
+        target = self.root / "scan-me"
+        target.mkdir()
+        result = run([TOOLS / "darth-sentinel", target, "--exclude", ".*\\.tmp$",
+                      "--exclude-dir", ".*/cache(/.*)?$"],
+                     env={**self.env, "DARTH_CLAM_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--exclude=.*\\.tmp$", args)
+        self.assertIn("--exclude-dir=.*/cache(/.*)?$", args)
+
+    def test_sentinel_scanner_errors_do_not_look_clean(self):
+        fake_command(self.bin, "clamscan", 'echo "Permission denied" >&2\\nexit 2')
+        target = self.root / "restricted.txt"
+        target.write_text("fixture", encoding="utf-8")
+        result = run([TOOLS / "darth-sentinel", target], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("failed with exit code 2", result.stderr)
+        self.assertTrue(target.exists())
+
+    def test_sentinel_quarantine_can_be_restored_without_overwrite(self):
+        target = self.root / "restore-me.txt"
+        target.write_text("harmless reversible fixture", encoding="utf-8")
+        fake_command(self.bin, "clamscan",
+            'printf "%s: Eicar-Test-Signature FOUND\\n" "$DARTH_TEST_TARGET"\\nexit 1')
+        env = {**self.env, "DARTH_TEST_TARGET": str(target)}
+        moved = run([TOOLS / "darth-sentinel", target, "--quarantine"],
+                    input_text="QUARANTINE FILES\\n", env=env)
+        self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
+        self.assertFalse(target.exists())
+        quarantine = self.home / ".local/share/darth/quarantine"
+        stored = next(p for p in quarantine.iterdir() if p.name != "manifest.jsonl")
+        restored = run([TOOLS / "darth-sentinel", "--restore", stored.name], env=env)
+        self.assertEqual(restored.returncode, 0, restored.stdout + restored.stderr)
+        self.assertEqual(target.read_text(encoding="utf-8"), "harmless reversible fixture")
+        moved_again = run([TOOLS / "darth-sentinel", target, "--quarantine"],
+                          input_text="QUARANTINE FILES\\n", env=env)
+        self.assertEqual(moved_again.returncode, 0, moved_again.stdout + moved_again.stderr)
+        target.write_text("do not overwrite", encoding="utf-8")
+        stored2 = next(p for p in quarantine.iterdir() if p.name != "manifest.jsonl")
+        blocked = run([TOOLS / "darth-sentinel", "--restore", stored2.name], env=env)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertEqual(target.read_text(encoding="utf-8"), "do not overwrite")
+
+    def test_scope_scan_propagates_nmap_failure(self):
+        fake_command(self.bin, "nmap", "exit 7")
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24"],
+                     input_text="I HAVE PERMISSION\\n", env=self.env)
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertIn("Nmap failed", result.stderr)
+
+    def test_scope_scan_timeout_is_reported(self):
+        fake_command(self.bin, "nmap", "sleep 5\\nexit 0")
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "1"],
+                     input_text="I HAVE PERMISSION\\n", env=self.env, timeout=4)
+        self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
+        self.assertIn("timed out", result.stderr.lower())
+
+    def test_scope_scan_missing_authorization_is_safe(self):
+        fake_command(self.bin, "nmap", "exit 0")
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24"],
+                     input_text="", env=self.env)
+        self.assertEqual(result.returncode, 130)
+        self.assertIn("no scan was started", result.stderr)
+
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
