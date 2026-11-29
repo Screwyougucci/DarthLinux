@@ -301,13 +301,20 @@ class Store(Gtk.Application):
         tokens = re.findall(r"[A-Za-z0-9.+_-]+", license_text or "")
         if not tokens:
             return False
-        prefixes = (
-            "0bsd", "agpl", "apache", "artistic", "bsd", "bsl", "cc0",
-            "cddl", "epl", "gpl", "isc", "lgpl", "mit", "mpl", "ofl",
-            "openssl", "psf", "python", "ruby", "zlib", "unlicense", "wtfpl",
+        # Require a complete, known software-license identifier. Prefix matches
+        # would incorrectly accept custom names such as GPL-private-custom or BSL.
+        allowed = re.compile(
+            r"^(?:0BSD|AFL-[0-9.]+|AGPL-[13](?:\.[0-9]+)?(?:-(?:only|or-later))?|"
+            r"Apache-(?:1\.1|2\.0)|Artistic-2\.0|BSD(?:-[234]-Clause(?:-Patent)?)?|"
+            r"CC0-1\.0|CDDL-1\.[01]|EPL-[12]\.0|"
+            r"GPL(?:-[123]\.0(?:-(?:only|or-later))?)?|ISC|"
+            r"LGPL(?:-[123]\.[01](?:-(?:only|or-later))?)?|"
+            r"MIT|MPL-(?:1\.1|2\.0)|OpenSSL|PSF-2\.0|Python-2\.0|"
+            r"Ruby|Zlib|Unlicense|WTFPL)$",
+            re.IGNORECASE,
         )
         ignored = {"and", "or", "with"}
-        return all(token.lower() in ignored or token.lower().startswith(prefixes)
+        return all(token.lower() in ignored or allowed.fullmatch(token) is not None
                    for token in tokens)
 
     def official_package_licenses(self, matches):
