@@ -68,7 +68,7 @@ jobs:
 
   build-iso:
     name: Build and upload ISO after validation
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/upgrade/ui-security-toolkit-2026')
+    if: github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 180
