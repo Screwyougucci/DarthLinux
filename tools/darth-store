@@ -344,6 +344,41 @@ class Store(Gtk.Application):
                 licenses[(repository, package)] = license_text
         return licenses
 
+    def resolve_open_source_license(self, target):
+        """Resolve a single official package and require recognized open-source license metadata."""
+        if "/" in target:
+            expected_repository, expected_name = target.split("/", 1)
+            if expected_repository not in OFFICIAL_REPOSITORIES:
+                raise RuntimeError("Only official Arch repositories can be installed through Darth Store.")
+        else:
+            expected_repository, expected_name = None, target
+        result = subprocess.run(
+            ["pacman", "-Si", "--", target], text=True,
+            capture_output=True, timeout=60, check=False
+        )
+        if result.returncode:
+            raise RuntimeError("Pacman could not read package metadata: " +
+                               (result.stderr or result.stdout)[-3000:])
+        for chunk in re.split(r"\n\s*\n", result.stdout.strip()):
+            fields = {}
+            for line in chunk.splitlines():
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    fields[key.strip()] = value.strip()
+            if fields.get("Name") != expected_name:
+                continue
+            repository = fields.get("Repository", "")
+            if expected_repository and repository != expected_repository:
+                continue
+            license_text = fields.get("Licenses", "")
+            if self.is_open_source_license(license_text):
+                return license_text
+            raise RuntimeError(
+                f"{target} does not declare a recognized open-source license "
+                f"(reported: {license_text or 'unknown'}). Installation was blocked."
+            )
+        raise RuntimeError(f"Pacman did not return metadata for the exact package {target}.")
+
     def search(self, *_):
         query = self.entry.get_text().strip()
         if not query or not SEARCH_RE.fullmatch(query):
@@ -736,6 +771,9 @@ class Store(Gtk.Application):
         threading.Thread(target=worker, daemon=True).start()
 
     def confirm_flatpak(self, name, app_id):
+        if not FLATPAK_ID_RE.fullmatch(app_id):
+            self.set_status("Invalid Flatpak application ID; no installation was attempted.")
+            return
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
             return
@@ -797,6 +835,9 @@ class Store(Gtk.Application):
         if not PACKAGE_TARGET_RE.fullmatch(package):
             self.set_status("Invalid Pacman package target; no installation was attempted.")
             return
+        if "/" in package and package.split("/", 1)[0] not in OFFICIAL_REPOSITORIES:
+            self.set_status("Only official Arch repository packages can be installed through Darth Store.")
+            return
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
             return
@@ -805,6 +846,7 @@ class Store(Gtk.Application):
 
         def worker():
             try:
+                license_text = self.resolve_open_source_license(package)
                 preview = subprocess.run(
                     ["pacman", "-Sp", "--needed", "--print-format", "%r/%n %v", "--", package],
                     text=True, capture_output=True, timeout=120, check=False
@@ -822,13 +864,14 @@ class Store(Gtk.Application):
                 if not dependencies:
                     dependencies = [package + " (Pacman returned no package list)"]
                 GLib.idle_add(self.show_install_confirmation, package,
-                              display_name or package, dependencies[:60], len(dependencies))
+                              display_name or package, license_text,
+                              dependencies[:60], len(dependencies))
             except (OSError, subprocess.TimeoutExpired) as exc:
                 GLib.idle_add(self.finish_operation, "Dependency preview failed: " + str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def show_install_confirmation(self, package, display_name, dependencies, total):
+    def show_install_confirmation(self, package, display_name, license_text, dependencies, total):
         self.busy = False
         dialog = Gtk.MessageDialog(
             transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
@@ -838,6 +881,7 @@ class Store(Gtk.Application):
         if total > len(dependencies):
             preview += f"\n… and {total - len(dependencies)} more package(s)"
         dialog.set_secondary_text(
+            f"Declared open-source license: {license_text}\n"
             f"Pacman dependency preview ({total} package row(s)):\n{preview}\n\n"
             "Review the package names above. Pacman will resolve and install the required dependencies. "
             "The confirmed transaction is run non-interactively after this approval."
