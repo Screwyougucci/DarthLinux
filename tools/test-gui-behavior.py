@@ -7,6 +7,7 @@ import json
 import os
 import importlib.machinery
 import importlib.util
+import itertools
 import sys
 import stat
 import subprocess
@@ -18,6 +19,8 @@ from types import SimpleNamespace
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gio
+
+_APP_INSTANCE_COUNTER = itertools.count(1)
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -184,6 +187,9 @@ def first_window(app):
 
 def start_app(namespace, class_name):
     app = namespace[class_name]()
+    # Each test gets a distinct D-Bus application ID. Gtk.Application objects
+    # remain exported after quit() until finalization, so reusing IDs collides.
+    app.set_application_id(f"org.darthlinux.Test{next(_APP_INSTANCE_COUNTER)}")
     app.register(None)
     app.do_activate()
     return app
