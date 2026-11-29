@@ -508,7 +508,7 @@ class DarthFunctionalTests(unittest.TestCase):
         clean = subprocess.run([clamscan, "--database", str(database), "--infected", "--no-summary", "--", str(benign)],
                                text=True, capture_output=True, timeout=30, check=False)
         self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
-        self.assertRegex(detected.stdout, r"Darth\\.Test\\.EICAR(?:\\.UNOFFICIAL)? FOUND")
+        self.assertRegex(detected.stdout, r"Darth\.Test\.EICAR(?:\.UNOFFICIAL)? FOUND")
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertNotIn("FOUND", clean.stdout)
         self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
