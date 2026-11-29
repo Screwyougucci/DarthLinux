@@ -402,6 +402,31 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 130)
         self.assertIn("no scan was started", result.stderr)
 
+
+    def test_real_clamav_eicar_detection_and_benign_false_positive_check(self):
+        import glob
+        clamscan = shutil.which("clamscan")
+        databases = glob.glob("/var/lib/clamav/*.cvd") + glob.glob("/var/lib/clamav/*.cld")
+        if not clamscan or not databases:
+            self.skipTest("Real ClamAV binary and signature database are not installed in this CI image.")
+        eicar = self.root / "eicar.com"
+        eicar.write_text(
+            r"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+            encoding="ascii",
+        )
+        benign = self.root / "ordinary-notes.txt"
+        benign.write_text("A harmless note about Linux package management.\\n", encoding="utf-8")
+        detected = subprocess.run([clamscan, "--infected", "--no-summary", "--", str(eicar)],
+                                  text=True, capture_output=True, timeout=30, check=False)
+        clean = subprocess.run([clamscan, "--infected", "--no-summary", "--", str(benign)],
+                               text=True, capture_output=True, timeout=30, check=False)
+        self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
+        self.assertIn("Eicar-Test-Signature FOUND", detected.stdout)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertNotIn("FOUND", clean.stdout)
+        self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
+        self.assertTrue(benign.exists(), "Scanner must leave benign files untouched.")
+
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
