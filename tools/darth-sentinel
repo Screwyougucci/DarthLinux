@@ -1,59 +1,134 @@
 #!/usr/bin/env python3
-"""Darth Sentinel: on-demand ClamAV scan with opt-in, reversible quarantine."""
+"""Darth Sentinel: ClamAV scanning with explicit, reversible quarantine."""
 import argparse
 import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-parser = argparse.ArgumentParser(
-    description="Scan files with ClamAV; detections are never silently deleted."
-)
+parser = argparse.ArgumentParser(description="Scan with ClamAV; never silently delete detections.")
 parser.add_argument("target", nargs="?", help="File or directory to scan")
-parser.add_argument(
-    "--quarantine", action="store_true",
-    help="Move confirmed detections to a private quarantine after asking",
-)
+parser.add_argument("--quarantine", action="store_true", help="Ask before moving detections into quarantine")
+parser.add_argument("--exclude", action="append", default=[], metavar="REGEX", help="Exclude matching file paths (ClamAV regex)")
+parser.add_argument("--exclude-dir", action="append", default=[], metavar="REGEX", help="Exclude matching directory paths (ClamAV regex)")
+parser.add_argument("--timeout", type=int, default=3600, help="Maximum scan duration in seconds (default: 3600)")
+parser.add_argument("--restore", metavar="QUARANTINED_NAME", help="Restore a quarantined file by its stored filename")
 args = parser.parse_args()
+
+quarantine = Path.home() / ".local/share/darth/quarantine"
+manifest = quarantine / "manifest.jsonl"
+
+def fail(message, code=1):
+    print(message, file=sys.stderr)
+    raise SystemExit(code)
+
+def append_record(record):
+    quarantine.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(quarantine, 0o700)
+    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, sort_keys=True) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.chmod(manifest, 0o600)
+
+if args.restore:
+    if not manifest.is_file():
+        fail("No quarantine manifest exists.")
+    records = []
+    try:
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                records.append(json.loads(line))
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(f"Cannot read quarantine manifest: {exc}")
+    candidates = [r for r in records if r.get("event") == "quarantined"
+                  and Path(r.get("quarantined", "")).name == args.restore]
+    if not candidates:
+        fail("No matching quarantined file is recorded.")
+    record = candidates[-1]
+    stored = Path(record["quarantined"])
+    original = Path(record["original"])
+    try:
+        if stored.parent != quarantine or not stored.is_file() or stored.is_symlink():
+            fail("Refusing unsafe or missing quarantine path.")
+        if original.exists() or original.is_symlink():
+            fail(f"Restore destination already exists; refusing to overwrite: {original}")
+        digest = hashlib.sha256(stored.read_bytes()).hexdigest()
+        if digest != record.get("sha256"):
+            fail("Quarantined file hash does not match manifest; restore refused.")
+        original.parent.mkdir(parents=True, exist_ok=True)
+        if original.exists() or original.is_symlink():
+            fail(f"Restore destination appeared during operation: {original}")
+        os.rename(stored, original)
+        append_record({"event": "restored", "quarantined": str(stored),
+                       "original": str(original), "sha256": digest, "time": time.time()})
+        print(f"Restored: {stored} -> {original}")
+    except OSError as exc:
+        fail(f"Restore failed: {exc}")
+    raise SystemExit(0)
+
+if args.timeout < 1:
+    parser.error("--timeout must be at least one second")
 if args.target is None:
     if not sys.stdin.isatty():
         parser.error("target is required when not running interactively")
     args.target = input("File or folder to scan: ").strip()
-    if not args.target:
-        sys.exit("No scan target supplied.")
-target = Path(args.target).expanduser().resolve()
-if not target.exists():
-    sys.exit("Target does not exist.")
+if not args.target:
+    fail("No scan target supplied.", 2)
 
+# abspath preserves the final path component so symlinks can be detected; resolve()
+# would follow it and erase evidence that the user selected a symlink.
+target = Path(os.path.abspath(os.path.expanduser(args.target)))
+if target.is_symlink():
+    fail("Refusing to scan a symlink as the top-level target; select its real target explicitly.")
+if not target.exists():
+    fail("Target does not exist.")
+if not (target.is_file() or target.is_dir()):
+    fail("Target must be a regular file or directory.")
 clamscan = shutil.which("clamscan")
 if not clamscan:
-    sys.exit("ClamAV is not installed.")
+    fail("ClamAV is not installed.")
 
-# Make stale or missing definitions visible; a clean scan with old signatures
-# must not look like a current, fully up-to-date result.
-database_dir = Path("/var/lib/clamav")
-database_files = list(database_dir.glob("*.cvd")) + list(database_dir.glob("*.cld"))
-if not database_files:
-    print("WARNING: no ClamAV signature database found in /var/lib/clamav.")
-    print("Run 'sudo freshclam' before relying on scan results.")
+db_dir = Path("/var/lib/clamav")
+db_files = list(db_dir.glob("*.cvd")) + list(db_dir.glob("*.cld"))
+if not db_files:
+    print("WARNING: no ClamAV signature database found in /var/lib/clamav; run sudo freshclam.")
 else:
-    newest_database = max(path.stat().st_mtime for path in database_files)
-    age_days = max(0, int((time.time() - newest_database) // 86400))
-    print(f"ClamAV signature database age: {age_days} day(s).")
-    if age_days >= 7:
-        print("WARNING: signatures are at least seven days old; update before relying on this scan.")
+    try:
+        age = max(0, int((time.time() - max(p.stat().st_mtime for p in db_files)) // 86400))
+        print(f"ClamAV signature database age: {age} day(s).")
+        if age >= 7:
+            print("WARNING: signatures are at least seven days old; update before relying on this scan.")
+    except OSError as exc:
+        print(f"WARNING: could not check signature database age: {exc}")
 
+command = [clamscan, "--infected", "--recursive", "--no-summary",
+           "--follow-dir-symlinks=no", "--follow-file-symlinks=no"]
+for pattern in args.exclude:
+    command.append("--exclude=" + pattern)
+for pattern in args.exclude_dir:
+    command.append("--exclude-dir=" + pattern)
+command.extend(["--", str(target)])
+print("Scanning:", target)
 try:
-    proc = subprocess.run(
-        [clamscan, "--infected", "--recursive", "--no-summary", "--", str(target)],
-        text=True, capture_output=True, check=False, timeout=3600,
-    )
+    proc = subprocess.run(command, text=True, capture_output=True, check=False, timeout=args.timeout)
 except subprocess.TimeoutExpired:
-    sys.exit("ClamAV scan timed out after one hour.")
+    fail(f"ClamAV scan timed out after {args.timeout} seconds; no quarantine action was taken.", 124)
+except KeyboardInterrupt:
+    fail("Scan interrupted by user; no quarantine action was taken.", 130)
+
+if proc.stdout:
+    print(proc.stdout, end="")
+if proc.stderr:
+    print(proc.stderr, end="", file=sys.stderr)
+if proc.returncode not in (0, 1):
+    fail(f"ClamAV failed with exit code {proc.returncode}; results are incomplete.", proc.returncode or 2)
 
 detections = []
 for line in proc.stdout.splitlines():
@@ -61,60 +136,59 @@ for line in proc.stdout.splitlines():
         name, separator, signature = line.rpartition(": ")
         if separator:
             detections.append((name, signature.removesuffix(" FOUND")))
-
-print(proc.stdout or proc.stderr)
-if proc.returncode not in (0, 1):
-    sys.exit(f"ClamAV failed with exit code {proc.returncode}.")
 if not detections:
     print("No detections reported.")
-    sys.exit(0)
+    raise SystemExit(0)
 
-print(f"{len(detections)} detection(s). Files will not be deleted.")
+print(f"{len(detections)} detection(s). No files will be removed automatically.")
 if not args.quarantine:
-    print("Review results. Re-run with --quarantine to move detections after confirmation.")
-    sys.exit(1)
-if input("Type QUARANTINE FILES to move detections: ").strip() != "QUARANTINE FILES":
-    sys.exit("Cancelled.")
+    print("Review detections. Re-run with --quarantine to request a reversible move.")
+    raise SystemExit(1)
+if not sys.stdin.isatty():
+    fail("Quarantine requires an interactive terminal; no files were moved.", 2)
+try:
+    confirmation = input("Type QUARANTINE FILES to move detections: ").strip()
+except (EOFError, KeyboardInterrupt):
+    fail("Quarantine cancelled; no files were moved.", 130)
+if confirmation != "QUARANTINE FILES":
+    fail("Cancelled; no files were moved.", 1)
 
-quarantine = Path.home() / ".local/share/darth/quarantine"
 quarantine.mkdir(parents=True, exist_ok=True, mode=0o700)
 os.chmod(quarantine, 0o700)
-manifest = quarantine / "manifest.jsonl"
-
-
-def sha256_file(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 for raw_path, signature in detections:
     source = Path(raw_path)
     try:
-        # Do not follow symlinks or move directories based on scanner output.
-        if source.is_symlink() or not source.is_file():
-            print(f"Skipped unsafe/non-file path: {source}")
+        # Do not follow symlinks, special files, or changed paths. O_NOFOLLOW and
+        # inode checks reduce the scan-to-quarantine symlink swap race.
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(source, flags)
+        with os.fdopen(fd, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                print(f"Skipped non-regular file: {source}")
+                continue
+            digest_obj = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest_obj.update(chunk)
+            digest = digest_obj.hexdigest()
+        current = source.lstat()
+        if stat.S_ISLNK(current.st_mode) or (current.st_dev, current.st_ino) != (before.st_dev, before.st_ino):
+            print(f"Skipped changed or symlink path: {source}")
             continue
-        digest = sha256_file(source)
         destination = quarantine / f"{digest}-{source.name}"
         if destination.exists():
             destination = quarantine / f"{digest}-{time.time_ns()}-{source.name}"
-        shutil.move(str(source), str(destination))
-        record = {
-            "original": str(source),
-            "quarantined": str(destination),
-            "signature": signature,
-            "sha256": digest,
-            "time": time.time(),
-        }
-        fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record) + "\n")
-        os.chmod(manifest, 0o600)
+        # Write a durable intent first. If interrupted after the move, this lets
+        # recovery tooling identify a pending move rather than losing provenance.
+        append_record({"event": "pending", "original": str(source),
+                       "quarantined": str(destination), "signature": signature,
+                       "sha256": digest, "time": time.time()})
+        os.rename(source, destination)
+        append_record({"event": "quarantined", "original": str(source),
+                       "quarantined": str(destination), "signature": signature,
+                       "sha256": digest, "time": time.time()})
         print(f"Quarantined: {source} -> {destination}")
     except OSError as exc:
-        print(f"Could not quarantine {source}: {exc}")
-
-print(f"Quarantine manifest: {manifest}")
+        print(f"Could not quarantine {source}: {exc}", file=sys.stderr)
+print(f"Quarantine: {quarantine}")
+print("Restore with: darth-sentinel --restore <quarantined-filename>")
