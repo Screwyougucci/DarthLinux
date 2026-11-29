@@ -12,8 +12,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gio, GLib
 
-# Only official Arch repository package names are listed here. The Store never
-# runs AUR helpers, downloaded install scripts, or shell commands.
+# The featured catalog uses official Arch package names. AUR is read-only discovery:
+# Darth Store never downloads or executes community PKGBUILDs.
 CATALOG = [
     ("Graphics", "GIMP", "gimp", "Image editing and photo retouching"),
     ("Graphics", "Inkscape", "inkscape", "Vector graphics and illustration"),
@@ -108,8 +108,9 @@ class Store(Gtk.Application):
         title.set_xalign(0)
         root.append(title)
         intro = Gtk.Label(
-            label="Darth Store installs trusted system apps and optional Flathub apps. "
-                  "System packages use the native package manager; no downloaded shell installers. Review each transaction before approving it."
+            label="Search official Arch repositories for packages with recognized open-source license identifiers. "
+                  "Pacman installs show a dependency preview first. Optional Flathub apps are separate. "
+                  "AUR search is community metadata only: licenses are not verified here, and Darth Store never runs AUR build scripts."
         )
         intro.set_xalign(0)
         intro.set_wrap(True)
