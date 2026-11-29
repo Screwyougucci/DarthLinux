@@ -410,18 +410,18 @@ class Store(Gtk.Application):
                 else:
                     candidates = []
                     lines = result.stdout.splitlines()
-                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\s+(\S+)(?:\s+\[installed\])?$")
+                    header_re = re.compile(r"^([A-Za-z0-9_-]+)/([A-Za-z0-9@._+:-]+)\s+(\S+)(?:\s+\[(installed)\])?$")
                     for index, line in enumerate(lines):
                         match = header_re.fullmatch(line.strip())
                         if not match or match.group(1) not in OFFICIAL_REPOSITORIES:
                             continue
                         description = lines[index + 1].strip() if index + 1 < len(lines) else ""
-                        repository, package, version = match.groups()
-                        candidates.append((repository, package, version, description))
+                        repository, package, version, installed_marker = match.groups()
+                        candidates.append((repository, package, version, description, bool(installed_marker)))
                     license_map = self.official_package_licenses(candidates)
                     matches = [
-                        (repository, package, version, description, license_map[(repository, package)])
-                        for repository, package, version, description in candidates
+                        (repository, package, version, description, license_map[(repository, package)], installed)
+                        for repository, package, version, description, installed in candidates
                         if (repository, package) in license_map
                     ]
                     error = ""
@@ -503,7 +503,7 @@ class Store(Gtk.Application):
             self.set_status("No matches with recognized open-source licenses. Proprietary, unknown, and custom licenses are hidden.")
         else:
             self.set_status(f"{len(matches)} packages with recognized open-source licenses shown (up to 150). Unknown/custom licenses are hidden.")
-            for repository, package, version, description, license_text in matches:
+            for repository, package, version, description, license_text, installed in matches:
                 row = Gtk.Box(spacing=10)
                 details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 details.set_hexpand(True)
@@ -520,9 +520,14 @@ class Store(Gtk.Application):
                 summary.add_css_class("dim-label")
                 details.append(summary)
                 row.append(details)
-                install = Gtk.Button(label="Install…")
-                install.connect("clicked", lambda _b, r=repository, p=package: self.confirm_install(r + "/" + p, p))
-                row.append(install)
+                if installed:
+                    installed_label = Gtk.Label(label="Installed")
+                    installed_label.add_css_class("success")
+                    row.append(installed_label)
+                else:
+                    install = Gtk.Button(label="Install…")
+                    install.connect("clicked", lambda _b, r=repository, p=package: self.confirm_install(r + "/" + p, p))
+                    row.append(install)
                 self.results.append(row)
         return False
 
