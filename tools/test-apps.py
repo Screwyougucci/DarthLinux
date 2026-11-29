@@ -403,6 +403,19 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("no scan was started", result.stderr)
 
 
+
+    def test_sentinel_timeout_does_not_quarantine_or_report_clean(self):
+        fake_command(self.bin, "clamscan", "sleep 5; exit 0")
+        target = self.root / "slow-scan.txt"
+        target.write_text("must remain untouched", encoding="utf-8")
+        result = run([TOOLS / "darth-sentinel", target, "--timeout", "1"],
+                     env=self.env, timeout=4)
+        self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
+        self.assertIn("timed out", result.stderr.lower())
+        self.assertTrue(target.exists())
+        self.assertFalse((self.home / ".local/share/darth/quarantine").exists())
+
+
     def test_real_clamav_eicar_detection_and_benign_false_positive_check(self):
         import glob
         clamscan = shutil.which("clamscan")
