@@ -238,11 +238,9 @@ class DarthFunctionalTests(unittest.TestCase):
     def test_lockdown_falls_back_when_xfce_locker_fails(self):
         calls = self.root / "lock-fallback-calls.txt"
         fake_command(self.bin, "xflock4",
-            'printf "xfce\\n" >> "$DARTH_LOCK_CALLS"
-exit 1')
+            'printf "xfce\\n" >> "$DARTH_LOCK_CALLS"; exit 1')
         fake_command(self.bin, "loginctl",
-            'printf "loginctl %s\\n" "$*" >> "$DARTH_LOCK_CALLS"
-exit 0')
+            'printf "loginctl %s\\n" "$*" >> "$DARTH_LOCK_CALLS"; exit 0')
         result = run([TOOLS / "darth-lockdown"],
             env={**self.env, "DARTH_LOCK_CALLS": str(calls)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
