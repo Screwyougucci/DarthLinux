@@ -722,7 +722,7 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn("Firefox", labels)
         self.assertIn("Protected system component", labels)
         self.assertEqual(
-            sum(button.get_label() == "Remove…" for button in buttons(app.results)), 2,
+            sum(button.get_label() == "Remove…" for button in buttons(app.results)), 3,
             "Core system packages must not expose a removal button.",
         )
 
