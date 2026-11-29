@@ -498,7 +498,7 @@ class DarthFunctionalTests(unittest.TestCase):
         database = self.root / "clamav-test-db"
         database.mkdir()
         signature = database / "darth-eicar-test.ndb"
-        signature.write_text("Darth.Test.EICAR:0:*:" + eicar_bytes.hex() + "\\n", encoding="ascii")
+        signature.write_text("Darth.Test.EICAR:0:*:" + eicar_bytes.hex() + "\n", encoding="ascii")
         eicar = self.root / "eicar.com"
         eicar.write_bytes(eicar_bytes)
         benign = self.root / "ordinary-notes.txt"
