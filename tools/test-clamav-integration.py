@@ -101,12 +101,14 @@ def main() -> int:
         require(excluded_scan.returncode == 0, "Sentinel file exclusion should suppress only the matching test fixture.", excluded_scan)
         require(excluded_file.exists(), "An excluded file must not be changed.")
 
-        excluded_dir = root / "excluded-directory"
+        excluded_parent = root / "exclude-parent"
+        excluded_parent.mkdir()
+        excluded_dir = excluded_parent / "excluded-directory"
         excluded_dir.mkdir()
         excluded_nested = excluded_dir / "nested-eicar.com"
         excluded_nested.write_bytes(EICAR)
         excluded_dir_scan = run(
-            [sys.executable, TOOLS / "darth-sentinel", root,
+            [sys.executable, TOOLS / "darth-sentinel", excluded_parent,
              "--exclude-dir", ".*/excluded-directory$"],
             env=env,
         )
