@@ -693,7 +693,7 @@ class GtkBehaviorTests(unittest.TestCase):
             args = list(args)
             calls.append(args)
             if args == ["pacman", "-Q"]:
-                return result(0, "firefox 130.0-1\nvim 9.1-1\n")
+                return result(0, "firefox 130.0-1\nvim 9.1-1\nlinux 6.10-1\n")
             if args[:2] == ["flatpak", "list"]:
                 return result(0, "org.mozilla.firefox\tFirefox\t1.0\n")
             if args == ["pacman", "-Ql", "firefox"]:
@@ -718,7 +718,18 @@ class GtkBehaviorTests(unittest.TestCase):
         labels = " ".join(w.get_text() for w in widgets(app.results) if isinstance(w, Gtk.Label))
         self.assertIn("firefox", labels)
         self.assertIn("vim", labels)
+        self.assertIn("linux", labels)
         self.assertIn("Firefox", labels)
+        self.assertIn("Protected system component", labels)
+        self.assertEqual(
+            sum(button.get_label() == "Remove…" for button in buttons(app.results)), 2,
+            "Core system packages must not expose a removal button.",
+        )
+
+        before = len(calls)
+        app.confirm_remove("linux")
+        self.assertIn("protected system component", app.status.get_text())
+        self.assertEqual(len(calls), before)
 
         launched_paths = []
         app.launch_desktop_file = lambda path: launched_paths.append(path) or (True, "Firefox")
