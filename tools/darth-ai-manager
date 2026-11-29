@@ -171,11 +171,18 @@ class AIManager(Gtk.Application):
         if not filename.endswith(".gguf") or "/" in filename or "\\" in filename or ".." in filename:
             self.status.set_text("Enter the exact GGUF filename only (no path).")
             return
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        target = MODEL_DIR / repo.replace("/", "--")
-        target.mkdir(parents=True, exist_ok=True)
+        try:
+            MODEL_DIR.mkdir(parents=True, exist_ok=True)
+            target = MODEL_DIR / repo.replace("/", "--")
+            if target.is_symlink():
+                self.status.set_text("The model destination directory is a symbolic link. Choose a normal directory to avoid writing outside the model folder.")
+                return
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            self.status.set_text("Could not prepare the model download directory: " + str(exc))
+            return
         destination = target / filename
-        if destination.exists():
+        if destination.is_symlink() or destination.exists():
             if is_valid_gguf(destination):
                 self.status.set_text("This model file already exists and has a valid GGUF header. Select it from the local model list.")
                 self.refresh_models()
@@ -255,8 +262,12 @@ class AIManager(Gtk.Application):
             if self.server_log_handle:
                 self.server_log_handle.close()
                 self.server_log_handle = None
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        log = open(SERVER_LOG, "a", encoding="utf-8")
+        try:
+            LOG_DIR.mkdir(parents=True, exist_ok=True)
+            log = open(SERVER_LOG, "a", encoding="utf-8")
+        except OSError as exc:
+            self.status.set_text("Could not open the local AI server log: " + str(exc))
+            return
         try:
             self.server_ready = False
             self.readiness_check_pending = False
