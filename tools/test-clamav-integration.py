@@ -109,7 +109,7 @@ def main() -> int:
         excluded_nested.write_bytes(EICAR)
         excluded_dir_scan = run(
             [sys.executable, TOOLS / "darth-sentinel", excluded_parent,
-             "--exclude-dir", ".*/excluded-directory$"],
+             "--exclude-dir", ".*/excluded-directory(/.*)?$"],
             env=env,
         )
         require(excluded_dir_scan.returncode == 0, "Sentinel directory exclusion should suppress the excluded test directory.", excluded_dir_scan)
