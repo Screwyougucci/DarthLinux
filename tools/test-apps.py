@@ -368,6 +368,17 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("--exclude=.*\\.tmp$", args)
         self.assertIn("--exclude-dir=.*/cache(/.*)?$", args)
 
+
+    def test_sentinel_unparsed_detection_status_is_not_clean(self):
+        fake_command(self.bin, "clamscan", "exit 1")
+        target = self.root / "unparsed-detection.txt"
+        target.write_text("fixture", encoding="utf-8")
+        result = run([TOOLS / "darth-sentinel", target], env=self.env)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("refusing to report a clean scan", result.stderr.lower())
+        self.assertTrue(target.exists())
+
+
     def test_sentinel_scanner_errors_do_not_look_clean(self):
         fake_command(self.bin, "clamscan", 'echo "Permission denied" >&2; exit 2')
         target = self.root / "restricted.txt"
