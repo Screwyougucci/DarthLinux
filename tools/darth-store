@@ -749,18 +749,34 @@ class Store(Gtk.Application):
         if self.busy:
             self.set_status("Wait for the current package operation to finish.")
             return
+        flatpak_missing = not shutil_which("flatpak")
+        if flatpak_missing and not shutil_which("pkexec"):
+            self.set_status("pkexec is missing. Install polkit before enabling Flathub.")
+            return
         self.busy = True
-        self.set_status("Setting up optional Flathub support…")
+        self.set_status("Setting up optional user-scoped Flathub support…")
 
         def worker():
             try:
-                if not shutil_which("flatpak"):
+                if flatpak_missing:
                     install = subprocess.run(
-                        ["pkexec", "pacman", "-S", "--needed", "--", "extra/flatpak"],
+                        ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "--", "extra/flatpak"],
                         text=True, capture_output=True, timeout=1800, check=False
                     )
                     if install.returncode != 0:
-                        raise RuntimeError((install.stderr or install.stdout or "Flatpak installation was cancelled.")[-8000:])
+                        raise RuntimeError(
+                            "Could not install Flatpak from the official Arch repository: " +
+                            (install.stderr or install.stdout or "installation cancelled")[-8000:]
+                        )
+                    verify_package = subprocess.run(
+                        ["pacman", "-Q", "flatpak"], text=True,
+                        capture_output=True, timeout=60, check=False
+                    )
+                    if verify_package.returncode != 0:
+                        raise RuntimeError(
+                            "Pacman returned success but Flatpak is not installed: " +
+                            (verify_package.stderr or verify_package.stdout)[-3000:]
+                        )
                 add = subprocess.run(
                     ["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
                      "https://dl.flathub.org/repo/flathub.flatpakrepo"],
@@ -768,7 +784,16 @@ class Store(Gtk.Application):
                 )
                 if add.returncode != 0:
                     raise RuntimeError((add.stderr or add.stdout or "Could not add Flathub.")[-8000:])
-                message = "Flathub is enabled for this user. Apps are downloaded only when you choose to install them."
+                verify_remote = subprocess.run(
+                    ["flatpak", "remotes", "--user", "--columns=name"],
+                    text=True, capture_output=True, timeout=60, check=False
+                )
+                if verify_remote.returncode != 0 or "flathub" not in verify_remote.stdout.split():
+                    raise RuntimeError(
+                        "The remote-add command returned success, but Flathub could not be verified: " +
+                        (verify_remote.stderr or verify_remote.stdout)[-3000:]
+                    )
+                message = "Flathub is enabled and verified for this user. Apps are downloaded only when you choose to install them."
             except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
                 message = "Flathub setup failed: " + str(exc)
             GLib.idle_add(self.finish_operation, message)
