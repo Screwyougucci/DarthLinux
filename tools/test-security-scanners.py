@@ -26,6 +26,10 @@ names = (
     "test_scope_scan_propagates_nmap_failure",
     "test_scope_scan_timeout_is_reported",
     "test_scope_scan_missing_authorization_is_safe",
+    "test_guardian_enable_and_disable_are_confirmed_and_scoped",
+    "test_guardian_disable_when_already_absent_is_safe",
+    "test_guardian_status_reports_darth_table",
+    "test_firewall_limits_libvirt_guest_access",
     "test_real_clamav_eicar_detection_and_benign_false_positive_check",
 )
 suite = unittest.TestSuite(module.DarthFunctionalTests(name) for name in names)
