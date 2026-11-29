@@ -564,6 +564,10 @@ class GtkBehaviorTests(unittest.TestCase):
                 return result(0, "Repository : extra\nName : vim\nLicenses : MIT\n")
             if args[:2] == ["pacman", "-Si"] and args[-1] == "custom-proprietary":
                 return result(0, "Repository : extra\nName : custom-proprietary\nLicenses : LicenseRef-Proprietary\n")
+            if args[:2] == ["pacman", "-Si"] and args[-1] == "openapp":
+                return result(0, "Repository : extra\nName : openapp\nLicenses : MIT\n")
+            if args[:2] == ["pacman", "-Si"] and args[-1] == "thirdparty-shadow":
+                return result(0, "Repository : chaotic-aur\nName : thirdparty-shadow\nLicenses : MIT\n")
             if args[:2] == ["pacman", "-Si"]:
                 return result(0, "Repository : extra\nName : firefox\nLicenses : MPL-2.0\n\nRepository : core\nName : linux\nLicenses : GPL-2.0-only\n")
             if args[:2] == ["pacman", "-Sp"]:
@@ -622,6 +626,18 @@ class GtkBehaviorTests(unittest.TestCase):
         app.confirm_install("chaotic-aur/untrusted")
         self.assertIn("Only official Arch repository packages", app.status.get_text())
         self.assertEqual(len(calls), before)
+
+        before = len(calls)
+        app.confirm_install("thirdparty-shadow")
+        self.assertIn("official Arch repository", app.status.get_text())
+        self.assertFalse(any(call[:2] == ["pacman", "-Sp"] for call in calls[before:]))
+
+        app.confirm_install("openapp")
+        self.assertEqual(calls[-2], ["pacman", "-Si", "--", "openapp"])
+        self.assertEqual(calls[-1][-1], "extra/openapp",
+                         "Unqualified catalog packages must be pinned to their verified official repository.")
+        self.assertIn("Official package target: extra/openapp", DIALOGS[-1].secondary)
+        DIALOGS[-1].respond(Gtk.ResponseType.NO)
 
         app.confirm_flatpak("Bad app", "--delete-data")
         self.assertIn("Invalid Flatpak application ID", app.status.get_text())
