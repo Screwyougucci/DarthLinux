@@ -240,7 +240,7 @@ else:
         print(f"WARNING: could not check signature database age: {exc}")
 
 command = [clamscan, "--infected", "--recursive", "--no-summary",
-           "--follow-dir-symlinks=no", "--follow-file-symlinks=no"]
+           "--follow-dir-symlinks=0", "--follow-file-symlinks=0"]
 for pattern in args.exclude:
     command.append("--exclude=" + pattern)
 for pattern in args.exclude_dir:
