@@ -115,6 +115,18 @@ def main() -> int:
         require(excluded_dir_scan.returncode == 0, "Sentinel directory exclusion should suppress the excluded test directory.", excluded_dir_scan)
         require(excluded_nested.exists(), "An excluded directory's contents must remain untouched.")
 
+
+        symlink_dir = root / "symlink-scan"
+        symlink_dir.mkdir()
+        symlink_target = root / "symlink-target-eicar.com"
+        symlink_target.write_bytes(EICAR)
+        symlink_path = symlink_dir / "linked-eicar.com"
+        symlink_path.symlink_to(symlink_target)
+        symlink_scan = run([sys.executable, TOOLS / "darth-sentinel", symlink_dir], env=env)
+        require(symlink_scan.returncode == 0, "Nested file symlinks must not be followed by the scanner.", symlink_scan)
+        require(symlink_path.is_symlink() and symlink_target.exists(),
+                "Symlink scanning must not move or modify its target.")
+
         infected_dir = root / "folder with spaces"
         infected_dir.mkdir()
         infected = infected_dir / "eicar sample.com"
