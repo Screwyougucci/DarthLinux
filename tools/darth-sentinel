@@ -103,6 +103,14 @@ def append_record(record):
     os.chmod(manifest, 0o600)
 
 
+def same_file_identity_content(left, right):
+    return (
+        left.st_dev, left.st_ino, left.st_size, left.st_mtime_ns
+    ) == (
+        right.st_dev, right.st_ino, right.st_size, right.st_mtime_ns
+    )
+
+
 def same_file_version(left, right):
     return (
         left.st_dev, left.st_ino, left.st_size, left.st_mtime_ns, left.st_ctime_ns
@@ -304,7 +312,7 @@ for raw_path, signature in detections:
                        "sha256": digest, "time": time.time()})
         move_to_quarantine(source, destination, before, digest)
         moved_stat = destination.lstat()
-        if stat.S_ISLNK(moved_stat.st_mode) or not same_file_version(moved_stat, before):
+        if stat.S_ISLNK(moved_stat.st_mode) or not same_file_identity_content(moved_stat, before):
             if not source.exists() and not source.is_symlink():
                 os.rename(destination, source)
             raise OSError("source changed during quarantine move; move rolled back where possible")
