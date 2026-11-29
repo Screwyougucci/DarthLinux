@@ -169,12 +169,16 @@ def main() -> int:
         require(Path(record["original"]) == infected, "Manifest does not preserve the original file path.")
         require(quarantined_path.is_file(), "Quarantined file is missing; it may have been deleted instead of moved.")
         require(quarantined_path.read_bytes() == EICAR, "Quarantine changed the original file contents.")
+        with manifest.open("a", encoding="utf-8") as stream:
+            stream.write('{"event":')  # simulate a crash during the final manifest append
 
         restored = run(
             [sys.executable, TOOLS / "darth-sentinel", "--restore", quarantined_path.name],
             env=env,
         )
         require(restored.returncode == 0, "Sentinel should restore a quarantined file with a valid manifest and hash.", restored)
+        require("incomplete final manifest record" in restored.stderr,
+                "Recovery should explicitly report and tolerate only a truncated final manifest record.", restored)
         require(infected.is_file() and infected.read_bytes() == EICAR,
                 "Quarantine recovery did not restore the exact original test bytes.")
 
