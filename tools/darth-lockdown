@@ -2,6 +2,22 @@
 set -Eeuo pipefail
 echo "DARTH LOCKDOWN // SAFE SESSION LOCK"
 echo "This helper locks the current desktop session; it does not claim to harden the whole OS."
-if command -v xflock4 >/dev/null; then exec xflock4; fi
-if command -v loginctl >/dev/null; then exec loginctl lock-session; fi
-echo "No supported session-lock command found."; exit 1
+
+# XFCE's helper may exist even when no usable screen locker is configured.
+# Try the systemd session-lock path if that helper fails instead of exiting early.
+if command -v xflock4 >/dev/null 2>&1; then
+  if xflock4; then
+    exit 0
+  fi
+  echo "XFCE session lock failed; trying loginctl." >&2
+fi
+
+if command -v loginctl >/dev/null 2>&1; then
+  if loginctl lock-session; then
+    exit 0
+  fi
+  echo "loginctl could not lock the current session." >&2
+fi
+
+echo "No supported session-lock command succeeded." >&2
+exit 1
