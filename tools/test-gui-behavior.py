@@ -542,7 +542,12 @@ class GtkBehaviorTests(unittest.TestCase):
         self.assertIn("firefox", flattened)
         self.assertIn("linux", flattened)
         self.assertIn("MPL-2.0", flattened)
+        self.assertIn("Installed", flattened)
         self.assertNotIn("unsafe", flattened)
+        self.assertEqual(
+            sum(button.get_label() == "Install…" for button in buttons(app.results)), 1,
+            "The already-installed Firefox result must not offer a duplicate install action.",
+        )
 
         before = len(calls)
         app.confirm_install("extra/vim", "Vim")
