@@ -82,7 +82,7 @@ fi
 echo "Scanning: $TARGET"
 echo "No files will be automatically deleted or quarantined."
 SCAN_LOG="$HOME/darth-clamav-scan-$(date +%Y%m%d-%H%M%S).log"
-SCAN_COMMAND=(clamscan --infected --recursive --follow-dir-symlinks=no --follow-file-symlinks=no --log="$SCAN_LOG")
+SCAN_COMMAND=(clamscan --infected --recursive --follow-dir-symlinks=0 --follow-file-symlinks=0 --log="$SCAN_LOG")
 for pattern in "${EXCLUDES[@]}"; do SCAN_COMMAND+=("--exclude=$pattern"); done
 for pattern in "${EXCLUDE_DIRS[@]}"; do SCAN_COMMAND+=("--exclude-dir=$pattern"); done
 SCAN_COMMAND+=(-- "$TARGET")
