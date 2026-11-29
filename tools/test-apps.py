@@ -424,7 +424,7 @@ class DarthFunctionalTests(unittest.TestCase):
             self.skipTest("Real ClamAV binary and signature database are not installed in this CI image.")
         eicar = self.root / "eicar.com"
         eicar.write_text(
-            r"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+            r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
             encoding="ascii",
         )
         benign = self.root / "ordinary-notes.txt"
