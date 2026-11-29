@@ -186,6 +186,17 @@ def main() -> int:
         require(clean_result.returncode == 0, "darth-av-scan should return 0 for a clean file.", clean_result)
         require(av_clean.exists(), "darth-av-scan altered a clean file.")
 
+        av_excluded = root / "av-excluded-eicar.com"
+        av_excluded.write_bytes(EICAR)
+        av_excluded_result = run(
+            ["bash", TOOLS / "darth-av-scan", "--exclude", ".*av-excluded-eicar\\.com$", av_excluded],
+            env=env,
+        )
+        require(av_excluded_result.returncode == 0,
+                "darth-av-scan file exclusion should suppress the matching harmless EICAR fixture.",
+                av_excluded_result)
+        require(av_excluded.exists(), "Excluded AV fixture must remain untouched.")
+
         av_infected = root / "av eicar sample.com"
         av_infected.write_bytes(EICAR)
         infected_result = run(["bash", TOOLS / "darth-av-scan", av_infected], env=env)
