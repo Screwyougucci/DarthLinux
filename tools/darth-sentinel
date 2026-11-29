@@ -111,6 +111,14 @@ def same_file_identity_content(left, right):
     )
 
 
+def sha256_path(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def same_file_version(left, right):
     return (
         left.st_dev, left.st_ino, left.st_size, left.st_mtime_ns, left.st_ctime_ns
@@ -123,7 +131,7 @@ def move_to_quarantine(source, destination, expected_stat, expected_hash):
     """Move atomically on one filesystem, or copy+verify+unlink across filesystems."""
     try:
         os.rename(source, destination)
-        return
+        return True
     except OSError as exc:
         if exc.errno != errno.EXDEV:
             raise
@@ -148,10 +156,13 @@ def move_to_quarantine(source, destination, expected_stat, expected_hash):
             os.fsync(dst.fileno())
         if copied_hash.hexdigest() != expected_hash:
             raise OSError("cross-filesystem quarantine copy failed SHA-256 verification")
+        os.chmod(destination, stat.S_IMODE(expected_stat.st_mode))
+        os.utime(destination, ns=(expected_stat.st_atime_ns, expected_stat.st_mtime_ns))
         latest = source.lstat()
         if stat.S_ISLNK(latest.st_mode) or not same_file_version(latest, expected_stat):
             raise OSError("source changed during cross-filesystem quarantine")
         source.unlink()
+        return False
     except Exception:
         try:
             destination.unlink()
@@ -310,12 +321,16 @@ for raw_path, signature in detections:
         append_record({"event": "pending", "original": str(source),
                        "quarantined": str(destination), "signature": signature,
                        "sha256": digest, "time": time.time()})
-        move_to_quarantine(source, destination, before, digest)
+        same_filesystem = move_to_quarantine(source, destination, before, digest)
         moved_stat = destination.lstat()
-        if stat.S_ISLNK(moved_stat.st_mode) or not same_file_identity_content(moved_stat, before):
+        moved_digest = sha256_path(destination)
+        if (stat.S_ISLNK(moved_stat.st_mode) or not stat.S_ISREG(moved_stat.st_mode)
+                or moved_digest != digest
+                or (same_filesystem and not same_file_identity_content(moved_stat, before))):
             if not source.exists() and not source.is_symlink():
-                os.rename(destination, source)
-            raise OSError("source changed during quarantine move; move rolled back where possible")
+                rollback_stat = destination.lstat()
+                move_to_quarantine(destination, source, rollback_stat, moved_digest)
+            raise OSError("file changed during quarantine; move rolled back where possible")
         append_record({"event": "quarantined", "original": str(source),
                        "quarantined": str(destination), "signature": signature,
                        "sha256": digest, "time": time.time()})
