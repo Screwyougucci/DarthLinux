@@ -37,6 +37,43 @@ def append_record(record):
         os.fsync(stream.fileno())
     os.chmod(manifest, 0o600)
 
+
+def move_to_quarantine(source, destination, expected_stat, expected_hash):
+    """Move atomically on one filesystem, or copy+verify+unlink across filesystems."""
+    try:
+        os.rename(source, destination)
+        return
+    except OSError as exc:
+        if exc.errno != getattr(__import__("errno"), "EXDEV"):
+            raise
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    src_fd = os.open(source, flags)
+    dst_fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL |
+                     getattr(os, "O_NOFOLLOW", 0), 0o600)
+    copied_hash = hashlib.sha256()
+    try:
+        with os.fdopen(src_fd, "rb") as src, os.fdopen(dst_fd, "wb") as dst:
+            current = os.fstat(src.fileno())
+            if (current.st_dev, current.st_ino) != (expected_stat.st_dev, expected_stat.st_ino):
+                raise OSError("source changed before cross-filesystem quarantine")
+            for chunk in iter(lambda: src.read(1024 * 1024), b""):
+                copied_hash.update(chunk)
+                dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+        if copied_hash.hexdigest() != expected_hash:
+            raise OSError("cross-filesystem quarantine copy failed SHA-256 verification")
+        latest = source.lstat()
+        if stat.S_ISLNK(latest.st_mode) or (latest.st_dev, latest.st_ino) != (expected_stat.st_dev, expected_stat.st_ino):
+            raise OSError("source changed during cross-filesystem quarantine")
+        source.unlink()
+    except Exception:
+        try:
+            destination.unlink()
+        except OSError:
+            pass
+        raise
+
 if args.restore:
     if not manifest.is_file():
         fail("No quarantine manifest exists.")
@@ -181,7 +218,7 @@ for raw_path, signature in detections:
         append_record({"event": "pending", "original": str(source),
                        "quarantined": str(destination), "signature": signature,
                        "sha256": digest, "time": time.time()})
-        os.rename(source, destination)
+        move_to_quarantine(source, destination, before, digest)
         append_record({"event": "quarantined", "original": str(source),
                        "quarantined": str(destination), "signature": signature,
                        "sha256": digest, "time": time.time()})
