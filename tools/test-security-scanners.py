@@ -15,6 +15,7 @@ names = (
     "test_sentinel_refuses_top_level_symlink",
     "test_sentinel_exclusions_are_forwarded_to_clamav",
     "test_sentinel_scanner_errors_do_not_look_clean",
+    "test_sentinel_timeout_does_not_quarantine_or_report_clean",
     "test_sentinel_quarantine_can_be_restored_without_overwrite",
     "test_scope_scan_blocks_public_and_oversized_ranges",
     "test_scope_scan_authorized_private_lab_invokes_nmap_safely",
