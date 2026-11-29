@@ -103,6 +103,14 @@ def append_record(record):
     os.chmod(manifest, 0o600)
 
 
+def same_file_version(left, right):
+    return (
+        left.st_dev, left.st_ino, left.st_size, left.st_mtime_ns, left.st_ctime_ns
+    ) == (
+        right.st_dev, right.st_ino, right.st_size, right.st_mtime_ns, right.st_ctime_ns
+    )
+
+
 def move_to_quarantine(source, destination, expected_stat, expected_hash):
     """Move atomically on one filesystem, or copy+verify+unlink across filesystems."""
     try:
@@ -123,7 +131,7 @@ def move_to_quarantine(source, destination, expected_stat, expected_hash):
     try:
         with os.fdopen(src_fd, "rb") as src, os.fdopen(dst_fd, "wb") as dst:
             current = os.fstat(src.fileno())
-            if (current.st_dev, current.st_ino) != (expected_stat.st_dev, expected_stat.st_ino):
+            if not same_file_version(current, expected_stat):
                 raise OSError("source changed before cross-filesystem quarantine")
             for chunk in iter(lambda: src.read(1024 * 1024), b""):
                 copied_hash.update(chunk)
@@ -133,7 +141,7 @@ def move_to_quarantine(source, destination, expected_stat, expected_hash):
         if copied_hash.hexdigest() != expected_hash:
             raise OSError("cross-filesystem quarantine copy failed SHA-256 verification")
         latest = source.lstat()
-        if stat.S_ISLNK(latest.st_mode) or (latest.st_dev, latest.st_ino) != (expected_stat.st_dev, expected_stat.st_ino):
+        if stat.S_ISLNK(latest.st_mode) or not same_file_version(latest, expected_stat):
             raise OSError("source changed during cross-filesystem quarantine")
         source.unlink()
     except Exception:
@@ -274,8 +282,12 @@ for raw_path, signature in detections:
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest_obj.update(chunk)
             digest = digest_obj.hexdigest()
+            after_hash = os.fstat(stream.fileno())
+        if not same_file_version(after_hash, before):
+            print(f"Skipped file changed while hashing: {source}")
+            continue
         current = source.lstat()
-        if stat.S_ISLNK(current.st_mode) or (current.st_dev, current.st_ino) != (before.st_dev, before.st_ino):
+        if stat.S_ISLNK(current.st_mode) or not same_file_version(current, before):
             print(f"Skipped changed or symlink path: {source}")
             continue
         destination = quarantine / f"{digest}-{source.name}"
@@ -284,7 +296,7 @@ for raw_path, signature in detections:
         # Write a durable intent first. If interrupted after the move, this lets
         # recovery tooling identify a pending move rather than losing provenance.
         latest = source.lstat()
-        if stat.S_ISLNK(latest.st_mode) or (latest.st_dev, latest.st_ino) != (before.st_dev, before.st_ino):
+        if stat.S_ISLNK(latest.st_mode) or not same_file_version(latest, before):
             print(f"Skipped changed or symlink path: {source}")
             continue
         append_record({"event": "pending", "original": str(source),
@@ -292,7 +304,7 @@ for raw_path, signature in detections:
                        "sha256": digest, "time": time.time()})
         move_to_quarantine(source, destination, before, digest)
         moved_stat = destination.lstat()
-        if stat.S_ISLNK(moved_stat.st_mode) or (moved_stat.st_dev, moved_stat.st_ino) != (before.st_dev, before.st_ino):
+        if stat.S_ISLNK(moved_stat.st_mode) or not same_file_version(moved_stat, before):
             if not source.exists() and not source.is_symlink():
                 os.rename(destination, source)
             raise OSError("source changed during quarantine move; move rolled back where possible")
