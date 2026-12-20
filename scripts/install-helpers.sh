@@ -7,11 +7,11 @@ copy_tree_contents() {
   local destination="$2"
 
   [[ -d "$source" ]] || {
-    printf 'Required source directory is missing: %s\n' "$source" >&2
+    printf 'Required source directory is missing: %s\\n' "$source" >&2
     return 1
   }
 
-  install -d "$destination"
+  mkdir -p -- "$destination"
   # Copy the contents, not the source directory itself. This is safe to rerun
   # when the destination already exists and updates project-owned assets.
   cp -a -- "$source/." "$destination/"
@@ -20,13 +20,12 @@ copy_tree_contents() {
 copy_missing_tree() {
   local source="$1"
   local destination="$2"
+  local helper_dir
 
   [[ -d "$source" ]] || {
-    printf 'Required source directory is missing: %s\n' "$source" >&2
+    printf 'Required source directory is missing: %s\\n' "$source" >&2
     return 1
   }
-
-  install -d "$destination"
-  # Add defaults only where a user has not already created a file or symlink.
-  cp -an -- "$source/." "$destination/"
+  helper_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  python3 "$helper_dir/copy-missing-tree.py" "$source" "$destination"
 }
