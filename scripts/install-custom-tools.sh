@@ -67,8 +67,18 @@ install -m644 "$ROOT/profiles/darth/airootfs/etc/skel/.bashrc" /etc/skel/.bashrc
 if [[ -n "${SUDO_USER:-}" ]] && getent passwd "$SUDO_USER" >/dev/null; then
   user_home="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
   user_group="$(id -gn "$SUDO_USER")"
-  install -d -o "$SUDO_USER" -g "$user_group" "$user_home/.config"
-  copy_missing_tree /etc/skel/.config "$user_home/.config"
+  user_config="$user_home/.config"
+  if [[ -L "$user_config" ]]; then
+    echo "Skipping default user configuration: $user_config is a symlink." >&2
+  else
+    if [[ ! -d "$user_config" ]]; then
+      install -d -o "$SUDO_USER" -g "$user_group" -m700 "$user_config"
+    else
+      chown "$SUDO_USER:$user_group" "$user_config"
+    fi
+    copy_missing_tree /etc/skel/.config "$user_config"
+    chown -R "$SUDO_USER:$user_group" "$user_config"
+  fi
   if [[ ! -e "$user_home/.bashrc" ]]; then
     install -o "$SUDO_USER" -g "$user_group" -m644 /etc/skel/.bashrc "$user_home/.bashrc"
   elif ! grep -q "Darth Linux interactive shell identity" "$user_home/.bashrc"; then
@@ -80,7 +90,6 @@ esac
 EOF
     chown "$SUDO_USER:$user_group" "$user_home/.bashrc"
   fi
-  chown -R "$SUDO_USER:$user_group" "$user_home/.config"
 fi
 
 POLKIT_AUTOSTART=/etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop
