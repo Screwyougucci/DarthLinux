@@ -62,6 +62,7 @@ jobs:
               python tools/test-apps.py
               xvfb-run -a dbus-run-session -- python tools/test-gui-behavior.py
               python tools/test-os-profile.py
+              python tools/test-installer-behavior.py
               python tools/test-clamav-integration.py
               python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py
               for f in packaging/*.desktop; do desktop-file-validate "$f"; done
@@ -74,7 +75,7 @@ jobs:
 
   build-iso:
     name: Build and upload ISO after validation
-    if: github.event_name == 'workflow_dispatch' && inputs.build_iso
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_iso)
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 180
