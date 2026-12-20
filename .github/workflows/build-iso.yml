@@ -75,7 +75,7 @@ jobs:
 
   build-iso:
     name: Build and upload ISO after validation
-    if: github.event_name == 'workflow_dispatch' && inputs.build_iso
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_iso)
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 180
