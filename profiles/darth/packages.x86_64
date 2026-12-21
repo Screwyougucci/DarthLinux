@@ -135,7 +135,6 @@ pavucontrol
 playerctl
 
 # Display, webcam, and local video controls
-xfce4-settings
 brightnessctl
 v4l-utils
 guvcview
@@ -146,7 +145,6 @@ ffmpeg
 plank
 xfce4-whiskermenu-plugin
 xfce4-pulseaudio-plugin
-xfce4-power-manager
 xfce4-notifyd
 blueman
 thunar-archive-plugin
@@ -156,7 +154,6 @@ file-roller
 mesa
 vulkan-intel
 vulkan-radeon
-mesa
 pciutils
 usbutils
 util-linux
