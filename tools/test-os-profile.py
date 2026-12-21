@@ -37,6 +37,10 @@ def main() -> int:
     require('pacman -Si -- "${toolkit_packages[@]}"' in workflow,
             "CI must resolve every optional toolkit package against official Arch repositories.")
 
+    require('grep -Ev "^[[:space:]]*(#|$)"' in workflow
+            and 'sed -n "/^packages=(/,/^)/p"' in workflow,
+            "Embedded CI package-list parsing must remain valid inside the single-quoted bash -c script.")
+
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
             "Build script cannot enable serial diagnostics for headless ISO boot tests.")
