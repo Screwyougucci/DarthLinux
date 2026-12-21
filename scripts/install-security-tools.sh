@@ -12,7 +12,7 @@ command -v pacman >/dev/null 2>&1 || {
 
 packages=(
   nmap arp-scan tcpdump traceroute wireshark-cli
-  bind whois mtr iperf3 openbsd-netcat
+  bind-tools whois mtr iperf3 openbsd-netcat
   nikto sqlmap gobuster mitmproxy testssl.sh
   aircrack-ng hcxtools wavemon
   john hashcat
