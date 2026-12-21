@@ -58,10 +58,7 @@ jobs:
             archlinux:latest \
             bash -euo pipefail -c '
               pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus clamav nmap
-              mapfile -t profile_packages < <(grep -Ev "^[[:space:]]*(#|$)" profiles/darth/packages.x86_64 | sort -u)
-              pacman -Si -- "${profile_packages[@]}"
-              mapfile -t toolkit_packages < <(sed -n "/^packages=(/,/^)/p" scripts/install-security-tools.sh | tail -n +2 | head -n -1 | xargs -n1)
-              pacman -Si -- "${toolkit_packages[@]}"
+              bash scripts/validate-package-names.sh
               python tools/check-apps.py
               python tools/test-apps.py
               xvfb-run -a dbus-run-session -- python tools/test-gui-behavior.py
@@ -73,7 +70,7 @@ jobs:
               python tools/check-store-catalog.py
               python tools/check-desktop-config.py
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
-              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
+              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh scripts/validate-package-names.sh
             '
 
   build-iso:
