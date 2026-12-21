@@ -10,7 +10,7 @@ The installer asks for confirmation, updates the system as a complete Arch upgra
 
 - nmap: host discovery and service inventory for explicitly authorized targets.
 - arp-scan, netdiscover: local-link device discovery on networks you administer.
-- tcpdump, wireshark-cli: packet capture and protocol troubleshooting.
+- tcpdump, wireshark-cli (`tshark`): packet capture and protocol troubleshooting. The CLI package does not provide the full Wireshark GUI.
 - bind tools, whois, mtr, iperf3, traceroute: DNS, registration, route, and performance diagnostics.
 - openbsd-netcat: basic TCP/UDP connectivity troubleshooting.
 
@@ -41,7 +41,7 @@ Use conservative request rates. Do not run fuzzers against public services witho
 ## Original Darth utilities
 
 - darth-audit: read-only local snapshot of kernel, firewall/network service status, block-device/filesystem view, listening sockets, and SSH server configuration.
-- darth-scope-scan: Nmap host discovery restricted to RFC1918 private IPv4 lab ranges no larger than /24, with explicit authorization confirmation and a 180-second default timeout (`--timeout seconds`).
+- darth-scope-scan: Nmap host discovery restricted to RFC1918 private IPv4 lab ranges no larger than /24, with explicit authorization confirmation and a 180-second default timeout; the maximum timeout is 600 seconds (`--timeout seconds`).
 - darth-center: read-only system and security status dashboard.
 - darth-sentinel /path: ClamAV scan with optional confirmed quarantine. Detections are never moved unless you pass `--quarantine` and enter `QUARANTINE FILES`.
 - darth-av-scan /path: on-demand ClamAV scan. It does not automatically delete or quarantine files.
