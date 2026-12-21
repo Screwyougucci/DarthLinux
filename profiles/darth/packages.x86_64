@@ -156,10 +156,10 @@ file-roller
 mesa
 vulkan-intel
 vulkan-radeon
-libva-mesa-driver
+mesa
 pciutils
 usbutils
-rfkill
+util-linux
 cups
 system-config-printer
 sane
