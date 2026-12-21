@@ -243,10 +243,10 @@ class DarthFunctionalTests(unittest.TestCase):
         # expanded size before trying to read or extract the file payload.
         with gzip.open(archive, "wb") as stream:
             stream.write(member.tobuf())
-            stream.write(b"\\0" * 1024)
+            stream.write(bytes(1024))
         destination = self.root / "oversized-restore"
         result = run([TOOLS / "darth-recovery", "restore", archive, destination],
-                     input_text="RESTORE\\n", env=self.env)
+                     input_text="RESTORE\n", env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("2 GiB expanded", result.stdout + result.stderr)
         self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
