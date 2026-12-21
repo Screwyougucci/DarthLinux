@@ -13,8 +13,8 @@ parser.add_argument("cidr", nargs="?", help="Private IPv4 range no larger than /
 parser.add_argument("--timeout", type=int, default=180, help="Maximum Nmap runtime in seconds")
 args = parser.parse_args()
 
-if args.timeout < 1:
-    parser.error("--timeout must be at least one second")
+if args.timeout < 1 or args.timeout > 600:
+    parser.error("--timeout must be between 1 and 600 seconds")
 if args.cidr is None:
     if not sys.stdin.isatty():
         parser.error("cidr is required when not running interactively")
