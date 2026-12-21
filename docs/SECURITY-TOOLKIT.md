@@ -4,7 +4,7 @@ Darth Linux separates the lightweight base image from optional specialist tools.
 
     sudo bash scripts/install-security-tools.sh
 
-The installer asks for confirmation, updates the system as a complete Arch upgrade, and installs the optional packages. It does not launch scans or change wireless/network settings.
+The installer asks for confirmation, updates the system as a complete Arch upgrade, and installs the optional packages. It does not launch scans or change wireless/network settings. Recovery restores are limited to 10,000 archive entries and 2 GiB of expanded regular-file data; paths are checked before extraction, and restore confirmation is required.
 
 ## Reconnaissance and network diagnostics
 
