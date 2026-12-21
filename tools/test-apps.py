@@ -46,7 +46,7 @@ class DarthFunctionalTests(unittest.TestCase):
         fake_command(self.bin, "pacman",
             'printf "%s\\n" "$@" > "$DARTH_PACMAN_ARGS"')
         result = run(["bash", ROOT / "scripts/install-security-tools.sh"],
-                     input_text="y\\n",
+                     input_text="y\n",
                      env={**self.env, "DARTH_PACMAN_ARGS": str(marker)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         args = marker.read_text(encoding="utf-8").splitlines()
