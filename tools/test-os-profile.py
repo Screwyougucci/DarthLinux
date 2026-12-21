@@ -31,6 +31,12 @@ def main() -> int:
     }
     require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
 
+    workflow = read(".github/workflows/build-iso.yml")
+    require('pacman -Si -- "${profile_packages[@]}"' in workflow,
+            "CI must resolve every live ISO package against official Arch repositories.")
+    require('pacman -Si -- "${toolkit_packages[@]}"' in workflow,
+            "CI must resolve every optional toolkit package against official Arch repositories.")
+
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
             "Build script cannot enable serial diagnostics for headless ISO boot tests.")
