@@ -403,7 +403,7 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("[OK] nmap", result.stdout)
         self.assertIn("[OK] tcpdump", result.stdout)
-        self.assertIn("wireshark not installed", result.stdout)
+        self.assertIn("[--] tshark not installed", result.stdout)
         self.assertIn("darth-scope-scan 192.168.56.0/24", result.stdout)
         self.assertIn("AUTHORIZED TESTING", result.stdout)
 
