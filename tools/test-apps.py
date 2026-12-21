@@ -234,6 +234,23 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("10,000-entry", result.stdout + result.stderr)
         self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
 
+    def test_recovery_rejects_archives_over_expanded_size_limit(self):
+        import gzip
+        archive = self.root / "oversized.tar.gz"
+        member = tarfile.TarInfo("oversized.bin")
+        member.size = 2 * 1024 * 1024 * 1024 + 1
+        # A header-only fixture is sufficient: restore must reject the declared
+        # expanded size before trying to read or extract the file payload.
+        with gzip.open(archive, "wb") as stream:
+            stream.write(member.tobuf())
+            stream.write(b"\\0" * 1024)
+        destination = self.root / "oversized-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("2 GiB expanded", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
     def test_recovery_noninteractive_restore_cancels_cleanly(self):
         import io
         archive = self.root / "noninteractive.tar.gz"
