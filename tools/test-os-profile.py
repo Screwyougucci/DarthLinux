@@ -42,7 +42,8 @@ def main() -> int:
             "CI must resolve every optional toolkit package against official Arch repositories.")
 
     require('grep -Ev "^[[:space:]]*(#|$)"' in workflow
-            and 'sed -n "/^packages=(/,/^)/p"' in workflow,
+            and 'sed -n "/^packages=(/,/^)/p"' in workflow
+            and "tail -n +2 | head -n -1 | xargs -n1" in workflow,
             "Embedded CI package-list parsing must remain valid inside the single-quoted bash -c script.")
 
     build = read("build.sh")
