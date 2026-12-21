@@ -36,15 +36,10 @@ def main() -> int:
             "rfkill is supplied by util-linux and is not a standalone Arch package.")
 
     workflow = read(".github/workflows/build-iso.yml")
-    require('pacman -Si -- "${profile_packages[@]}"' in workflow,
-            "CI must resolve every live ISO package against official Arch repositories.")
-    require('pacman -Si -- "${toolkit_packages[@]}"' in workflow,
-            "CI must resolve every optional toolkit package against official Arch repositories.")
-
-    require('grep -Ev "^[[:space:]]*(#|$)"' in workflow
-            and 'sed -n "/^packages=(/,/^)/p"' in workflow
-            and "tail -n +2 | head -n -1 | xargs -n1" in workflow,
-            "Embedded CI package-list parsing must remain valid inside the single-quoted bash -c script.")
+    require('bash scripts/validate-package-names.sh' in workflow,
+            "CI must resolve every ISO-profile and optional-toolkit package against official Arch repositories.")
+    require('scripts/validate-package-names.sh' in workflow,
+            "CI must syntax-check the package validation script.")
 
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
