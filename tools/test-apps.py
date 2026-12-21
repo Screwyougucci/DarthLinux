@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 
-def run(args, *, input_text=None, env=None, timeout=30):
+                     input_text="RESTORE\n", env=self.env, timeout=30)
     merged = os.environ.copy()
     if env: merged.update(env)
     argv = [str(x) for x in args]
@@ -201,7 +201,7 @@ class DarthFunctionalTests(unittest.TestCase):
                 tf.addfile(info)
         destination = self.root / "limited-restore"
         result = run([TOOLS / "darth-recovery", "restore", archive, destination],
-                     input_text="RESTORE\\n", env=self.env, timeout=30)
+                     input_text="RESTORE\n", env=self.env, timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("10,000-entry", result.stdout + result.stderr)
         self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
