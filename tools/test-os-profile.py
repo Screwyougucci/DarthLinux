@@ -30,6 +30,16 @@ def main() -> int:
         "networkmanager", "nftables", "clamav", "nmap", "python",
     }
     require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
+    require("mesa" in packages and "libva-mesa-driver" not in packages,
+            "Mesa VA-API support must be requested through the actual mesa package, not its virtual provide.")
+    require("util-linux" in packages and "rfkill" not in packages,
+            "rfkill is supplied by util-linux and is not a standalone Arch package.")
+
+    workflow = read(".github/workflows/build-iso.yml")
+    require('bash scripts/validate-package-names.sh' in workflow,
+            "CI must resolve every ISO-profile and optional-toolkit package against official Arch repositories.")
+    require('scripts/validate-package-names.sh' in workflow,
+            "CI must syntax-check the package validation script.")
 
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
@@ -46,6 +56,10 @@ def main() -> int:
         require(required in build, "Live image build is missing an OS integration step: " + required)
 
     installer = read("scripts/install-custom-tools.sh")
+    require('cp -a "$THEME_SOURCE/." /usr/share/themes/Darth-Command/' in installer,
+            "Repeated installation must merge theme contents without creating a nested theme directory.")
+    require('cp -a "$ICON_THEME_SOURCE/." /usr/share/icons/Darth-Command/' in installer,
+            "Repeated installation must merge icon-theme contents without creating a nested theme directory.")
     require("systemctl set-default graphical.target" in installer, "Installed system does not select the graphical target.")
     require("systemctl enable NetworkManager.service nftables.service lightdm.service" in installer,
             "Installed system does not enable networking, firewall, and LightDM.")

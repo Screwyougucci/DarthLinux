@@ -18,6 +18,11 @@ restore = sub.add_parser("restore")
 restore.add_argument("archive")
 restore.add_argument("destination")
 args = parser.parse_args()
+
+# Bound restore work before extraction so crafted archives cannot exhaust
+# memory, disk, or CPU through huge member indexes or expanded payloads.
+MAX_ARCHIVE_MEMBERS = 10_000
+MAX_TOTAL_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
 if args.cmd is None:
     if not sys.stdin.isatty():
         parser.print_help()
@@ -69,13 +74,30 @@ else:
         sys.exit("Archive not found.")
     if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
         sys.exit("Restore destination must be a new or empty directory.")
-    if input(f"Type RESTORE to extract {archive} into {destination}: ").strip() != "RESTORE":
+    try:
+        confirmation = input(f"Type RESTORE to extract {archive} into {destination}: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Cancelled; no files were extracted.")
+    if confirmation != "RESTORE":
         sys.exit("Cancelled.")
     destination.mkdir(parents=True, exist_ok=True)
     try:
         with tarfile.open(archive, "r:gz") as stream:
             root = destination.resolve()
-            for member in stream.getmembers():
+            member_count = 0
+            total_unpacked = 0
+            # Iterate sequentially instead of getmembers(), which materializes
+            # the entire archive index before any resource limits can be applied.
+            for member in stream:
+                member_count += 1
+                if member_count > MAX_ARCHIVE_MEMBERS:
+                    sys.exit(f"Archive exceeds the {MAX_ARCHIVE_MEMBERS:,}-entry restore limit.")
+                if member.size < 0:
+                    sys.exit("Archive contains an invalid negative member size.")
+                if member.isfile():
+                    total_unpacked += member.size
+                    if total_unpacked > MAX_TOTAL_UNPACKED_BYTES:
+                        sys.exit("Archive exceeds the 2 GiB expanded restore limit.")
                 target = (destination / member.name).resolve()
                 if target != root and root not in target.parents:
                     sys.exit("Unsafe archive path rejected.")

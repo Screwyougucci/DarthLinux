@@ -4,13 +4,13 @@ Darth Linux separates the lightweight base image from optional specialist tools.
 
     sudo bash scripts/install-security-tools.sh
 
-The installer asks for confirmation, updates the system as a complete Arch upgrade, and installs the optional packages. It does not launch scans or change wireless/network settings.
+The installer asks for confirmation, updates the system as a complete Arch upgrade, and installs only packages from the official Arch repositories. It does not launch scans or change wireless/network settings. AUR/third-party packages are intentionally excluded; review their PKGBUILDs and maintainers before installing them. Recovery restores are limited to 10,000 archive entries and 2 GiB of expanded regular-file data; paths are checked before extraction, and restore confirmation is required.
 
 ## Reconnaissance and network diagnostics
 
 - nmap: host discovery and service inventory for explicitly authorized targets.
-- arp-scan, netdiscover: local-link device discovery on networks you administer.
-- tcpdump, wireshark-cli: packet capture and protocol troubleshooting.
+- arp-scan: local-link device discovery on networks you administer. `netdiscover` is not included in the official-repository installer.
+- tcpdump, wireshark-cli (`tshark`): packet capture and protocol troubleshooting. The CLI package does not provide the full Wireshark GUI.
 - bind tools, whois, mtr, iperf3, traceroute: DNS, registration, route, and performance diagnostics.
 - openbsd-netcat: basic TCP/UDP connectivity troubleshooting.
 
@@ -18,10 +18,10 @@ The installer asks for confirmation, updates the system as a complete Arch upgra
 
 - nikto: web-server configuration checks.
 - sqlmap: SQL-injection validation in a deliberately vulnerable lab or an application you are authorized to test.
-- gobuster, ffuf, dirb: content discovery and controlled fuzzing against an approved test target.
+- gobuster: content discovery against an approved test target. `ffuf` and `dirb` are not included in the official-repository installer.
 - mitmproxy: inspect application traffic when you control the client and have permission to inspect the traffic.
 - testssl.sh: review TLS configuration and supported protocol/cipher posture.
-- dnsrecon: DNS configuration and enumeration for domains within an approved assessment.
+- DNSRecon is not included in the official-repository installer; use an independently reviewed package source if needed.
 
 Use conservative request rates. Do not run fuzzers against public services without written authorization; high request volumes can disrupt availability.
 
@@ -36,12 +36,17 @@ Use conservative request rates. Do not run fuzzers against public services witho
 ## Forensics and defensive checks
 
 - testdisk, sleuthkit, foremost, yara: file recovery, evidence inspection, carving, and rule-based file analysis.
-- clamav, lynis, rkhunter: on-demand malware scanning, system hardening review, and heuristic rootkit checks.
+- clamav: on-demand malware scanning; lynis and rkhunter: system hardening review and heuristic rootkit checks.
+- ssh-audit: SSH server/client cryptographic configuration review.
+- checksec: inspect ELF and kernel hardening properties.
+- gitleaks: detect accidentally committed secrets in Git repositories.
+- bandit: static security linting for Python source.
+- wavemon: lightweight wireless link/status monitor.
 
 ## Original Darth utilities
 
 - darth-audit: read-only local snapshot of kernel, firewall/network service status, block-device/filesystem view, listening sockets, and SSH server configuration.
-- darth-scope-scan: Nmap host discovery restricted to RFC1918 private IPv4 lab ranges no larger than /24, with explicit authorization confirmation and a 180-second default timeout (`--timeout seconds`).
+- darth-scope-scan: Nmap host discovery restricted to RFC1918 private IPv4 lab ranges no larger than /24, with explicit authorization confirmation and a 180-second default timeout; the maximum timeout is 600 seconds (`--timeout seconds`).
 - darth-center: read-only system and security status dashboard.
 - darth-sentinel /path: ClamAV scan with optional confirmed quarantine. Detections are never moved unless you pass `--quarantine` and enter `QUARANTINE FILES`.
 - darth-av-scan /path: on-demand ClamAV scan. It does not automatically delete or quarantine files.

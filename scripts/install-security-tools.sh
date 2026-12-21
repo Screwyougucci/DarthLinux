@@ -11,13 +11,14 @@ command -v pacman >/dev/null 2>&1 || {
 }
 
 packages=(
-  nmap arp-scan netdiscover tcpdump traceroute wireshark-cli
-  bind whois mtr iperf3 openbsd-netcat
-  nikto sqlmap gobuster ffuf dirb mitmproxy testssl.sh dnsrecon
-  aircrack-ng hcxtools
+  nmap arp-scan tcpdump traceroute wireshark-cli
+  bind-tools whois mtr iperf3 openbsd-netcat
+  nikto sqlmap gobuster mitmproxy testssl.sh
+  aircrack-ng hcxtools wavemon
   john hashcat
   testdisk sleuthkit foremost yara
   clamav lynis rkhunter
+  ssh-audit checksec gitleaks bandit
 )
 
 cat <<'NOTICE'

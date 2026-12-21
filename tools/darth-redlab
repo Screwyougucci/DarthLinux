@@ -4,9 +4,10 @@ echo "DARTH RED LAB // AUTHORIZED TESTING"
 echo "Use only isolated VMs and targets you own or have explicit permission to assess."
 echo
 echo "Installed lab tools:"
-for x in nmap tcpdump wireshark gobuster nikto sqlmap aircrack-ng radare2 gdb; do
+for x in nmap tcpdump tshark gobuster nikto sqlmap aircrack-ng radare2 gdb; do
  command -v "$x" >/dev/null 2>&1 && printf '  [OK] %s\n' "$x" || printf '  [--] %s not installed\n' "$x"
 done
+echo "  Note: wireshark-cli provides tshark; the full Wireshark GUI is a separate package."
 echo
 echo "Virtualization status:"
 if command -v virt-host-validate >/dev/null 2>&1; then virt-host-validate qemu || true
