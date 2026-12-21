@@ -60,7 +60,7 @@ jobs:
               pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus clamav nmap
               mapfile -t profile_packages < <(grep -Ev "^[[:space:]]*(#|$)" profiles/darth/packages.x86_64 | sort -u)
               pacman -Si -- "${profile_packages[@]}"
-              mapfile -t toolkit_packages < <(sed -n "/^packages=(/,/^)/p" scripts/install-security-tools.sh | sed '1d;$d' | xargs -n1)
+              mapfile -t toolkit_packages < <(sed -n "/^packages=(/,/^)/p" scripts/install-security-tools.sh | tail -n +2 | head -n -1 | xargs -n1)
               pacman -Si -- "${toolkit_packages[@]}"
               python tools/check-apps.py
               python tools/test-apps.py
