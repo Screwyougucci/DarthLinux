@@ -57,6 +57,16 @@ class DarthFunctionalTests(unittest.TestCase):
         for unsupported in ("netdiscover", "ffuf", "dirb", "dnsrecon"):
             self.assertNotIn(unsupported, args[3:])
 
+    def test_installer_session_cancels_on_eof_before_launch(self):
+        marker = self.root / "archinstall-called"
+        fake_command(self.bin, "archinstall",
+            'touch "$DARTH_ARCHINSTALL_MARKER"')
+        result = run([TOOLS / "darth-installer-session"], input_text="",
+                     env={**self.env, "DARTH_ARCHINSTALL_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertFalse(marker.exists(), "EOF at the confirmation prompt must not launch archinstall.")
+        self.assertIn("cancelled", result.stdout.lower())
+
     def test_hardware_check_report_and_self_test(self):
         smoke = run([TOOLS / "darth-hwcheck", "--self-test"], env=self.env)
         self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
