@@ -46,6 +46,10 @@ def main() -> int:
         require(required in build, "Live image build is missing an OS integration step: " + required)
 
     installer = read("scripts/install-custom-tools.sh")
+    require('cp -a "$THEME_SOURCE/." /usr/share/themes/Darth-Command/' in installer,
+            "Repeated installation must merge theme contents without creating a nested theme directory.")
+    require('cp -a "$ICON_THEME_SOURCE/." /usr/share/icons/Darth-Command/' in installer,
+            "Repeated installation must merge icon-theme contents without creating a nested theme directory.")
     require("systemctl set-default graphical.target" in installer, "Installed system does not select the graphical target.")
     require("systemctl enable NetworkManager.service nftables.service lightdm.service" in installer,
             "Installed system does not enable networking, firewall, and LightDM.")
