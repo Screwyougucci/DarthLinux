@@ -106,7 +106,7 @@ class DarthFunctionalTests(unittest.TestCase):
             tf.addfile(info, io.BytesIO(payload))
         destination = self.root / "pivot-restore"
         result = run([TOOLS / "darth-recovery", "restore", archive, destination],
-                     input_text="RESTORE\\n", env=self.env)
+                     input_text="RESTORE\n", env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "outside" / "escaped.txt").exists())
 
