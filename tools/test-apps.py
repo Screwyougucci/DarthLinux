@@ -51,10 +51,10 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         args = marker.read_text(encoding="utf-8").splitlines()
         self.assertEqual(args[:3], ["-Syu", "--needed", "--"])
-        for package in ("arp-scan", "ssh-audit", "checksec", "gitleaks",
+        for package in ("arp-scan", "bind-tools", "ssh-audit", "checksec", "gitleaks",
                         "bandit", "wavemon", "testssl.sh"):
             self.assertIn(package, args[3:])
-        for unsupported in ("netdiscover", "ffuf", "dirb", "dnsrecon"):
+        for unsupported in ("bind", "netdiscover", "ffuf", "dirb", "dnsrecon"):
             self.assertNotIn(unsupported, args[3:])
 
     def test_installer_session_cancels_on_eof_before_launch(self):
