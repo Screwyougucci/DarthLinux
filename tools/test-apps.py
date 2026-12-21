@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 
-                     input_text="RESTORE\n", env=self.env, timeout=30)
+def run(args, *, input_text=None, env=None, timeout=30):
     merged = os.environ.copy()
     if env: merged.update(env)
     argv = [str(x) for x in args]
