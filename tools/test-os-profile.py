@@ -30,6 +30,10 @@ def main() -> int:
         "networkmanager", "nftables", "clamav", "nmap", "python",
     }
     require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
+    require("mesa" in packages and "libva-mesa-driver" not in packages,
+            "Mesa VA-API support must be requested through the actual mesa package, not its virtual provide.")
+    require("util-linux" in packages and "rfkill" not in packages,
+            "rfkill is supplied by util-linux and is not a standalone Arch package.")
 
     workflow = read(".github/workflows/build-iso.yml")
     require('pacman -Si -- "${profile_packages[@]}"' in workflow,
