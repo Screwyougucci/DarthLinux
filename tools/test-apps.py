@@ -53,6 +53,9 @@ class DarthFunctionalTests(unittest.TestCase):
         wide = run([TOOLS / "darth-scope-scan", "10.0.0.0/8"], env=self.env)
         self.assertNotEqual(wide.returncode, 0)
         self.assertIn("exceeds /24", wide.stderr + wide.stdout)
+        excessive_timeout = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
+        self.assertNotEqual(excessive_timeout.returncode, 0)
+        self.assertIn("between 1 and 600", excessive_timeout.stderr + excessive_timeout.stdout)
         for special in ("127.0.0.1/32", "169.254.0.0/24", "0.0.0.0/24"):
             blocked = run([TOOLS / "darth-scope-scan", special], env=self.env)
             self.assertNotEqual(blocked.returncode, 0, special)
@@ -188,6 +191,47 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("already absent", result.stdout)
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
                          ["nft list table inet darth_filter"])
+
+    def test_recovery_rejects_archives_with_too_many_entries(self):
+        archive = self.root / "too-many-entries.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            for index in range(10001):
+                info = tarfile.TarInfo(f"entry-{index}")
+                info.size = 0
+                tf.addfile(info)
+        destination = self.root / "limited-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\\n", env=self.env, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("10,000-entry", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_noninteractive_restore_cancels_cleanly(self):
+        import io
+        archive = self.root / "noninteractive.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            info = tarfile.TarInfo("safe.txt")
+            payload = b"safe"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "noninteractive-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cancelled", result.stdout + result.stderr)
+        self.assertFalse(destination.exists())
+
+    def test_redlab_detects_tshark_from_wireshark_cli(self):
+        fake_command(self.bin, "tshark", "exit 0")
+        result = run([TOOLS / "darth-redlab"], env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("[OK] tshark", result.stdout)
+        self.assertIn("wireshark-cli provides tshark", result.stdout)
+
+    def test_firewall_invalid_state_drop_precedes_guest_exceptions(self):
+        config = (ROOT / "profiles/darth/airootfs/etc/nftables.conf").read_text(encoding="utf-8")
+        self.assertLess(config.index("ct state invalid drop"), config.index('iifname "virbr*" udp dport'))
+        self.assertLess(config.index("ct state invalid drop"), config.index("ct state established,related accept"))
 
     def test_firewall_limits_libvirt_guest_access(self):
         config = (ROOT / "profiles/darth/airootfs/etc/nftables.conf").read_text(encoding="utf-8")
