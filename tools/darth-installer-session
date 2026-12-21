@@ -17,7 +17,7 @@ printf 'The installer engine is Archinstall; Darth Linux keeps Arch underneath.\
 printf 'Review the target disk, partition layout, bootloader and encryption settings carefully.\n'
 printf 'Selecting a disk can erase its data. Back up anything important first.\n\n'
 if ! read -r -p 'Press Enter to launch the installer, or Ctrl+C to cancel... '; then
-  printf '\\nInstaller launch cancelled.\\n'
+  echo "Installer launch cancelled."
   exit 130
 fi
 if [[ $EUID -eq 0 ]]; then
