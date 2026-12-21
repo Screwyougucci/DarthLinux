@@ -39,6 +39,24 @@ class DarthFunctionalTests(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", "")}
     def tearDown(self): self.tmp.cleanup()
 
+    def test_security_toolkit_installer_uses_official_repo_packages(self):
+        if os.geteuid() != 0:
+            self.skipTest("Installer behavior test uses a fake pacman and requires the isolated CI root user.")
+        marker = self.root / "pacman-args.txt"
+        fake_command(self.bin, "pacman",
+            'printf "%s\\n" "$@" > "$DARTH_PACMAN_ARGS"')
+        result = run(["bash", ROOT / "scripts/install-security-tools.sh"],
+                     input_text="y\\n",
+                     env={**self.env, "DARTH_PACMAN_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[:3], ["-Syu", "--needed", "--"])
+        for package in ("arp-scan", "ssh-audit", "checksec", "gitleaks",
+                        "bandit", "wavemon", "testssl.sh"):
+            self.assertIn(package, args[3:])
+        for unsupported in ("netdiscover", "ffuf", "dirb", "dnsrecon"):
+            self.assertNotIn(unsupported, args[3:])
+
     def test_hardware_check_report_and_self_test(self):
         smoke = run([TOOLS / "darth-hwcheck", "--self-test"], env=self.env)
         self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
