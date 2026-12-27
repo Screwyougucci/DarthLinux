@@ -19,7 +19,7 @@ tools=(
   darth-watchtower darth-driver-manager darth-hwcheck darth-store
   darth-guardian darth-sentinel darth-recovery darth-privacy
   darth-lockdown darth-redlab darth-notes darth-installer
-  darth-terminal darth-files darth-installer-session darth-welcome
+  darth-terminal darth-files darth-installer-session darth-welcome darth-shell
 )
 for tool in "${tools[@]}"; do
   source_file="$ROOT/tools/$tool"
@@ -32,7 +32,7 @@ desktop_entries=(
   darth-settings.desktop darth-watchtower.desktop
   darth-driver-manager.desktop darth-store.desktop
   darth-notes.desktop darth-installer.desktop
-  darth-terminal.desktop darth-files.desktop darth-welcome.desktop
+  darth-terminal.desktop darth-files.desktop darth-welcome.desktop darth-shell.desktop
 )
 for desktop in "${desktop_entries[@]}"; do
   source_file="$ROOT/packaging/$desktop"
@@ -66,7 +66,7 @@ printf 'Darth Linux %s // Installed System\n' "$VERSION" > /etc/issue
 # settings files that have not yet been created.
 install -d /etc/skel/.config /etc/skel/Desktop
 cp -an "$ROOT/profiles/darth/airootfs/etc/skel/.config/." /etc/skel/.config/
-for desktop in darth-welcome.desktop darth-control-center.desktop darth-settings.desktop darth-store.desktop darth-watchtower.desktop darth-files.desktop; do
+for desktop in darth-welcome.desktop darth-control-center.desktop darth-settings.desktop darth-store.desktop darth-watchtower.desktop darth-files.desktop darth-shell.desktop; do
   install -m755 "$ROOT/packaging/$desktop" "/etc/skel/Desktop/$desktop"
 done
 install -m644 "$ROOT/profiles/darth/airootfs/etc/skel/.bashrc" /etc/skel/.bashrc
