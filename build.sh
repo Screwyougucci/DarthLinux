@@ -117,7 +117,7 @@ install -Dm644 "$ROOT_DIR/profiles/darth/airootfs/usr/share/darth-linux/darth-ma
 printf "Darth Linux %s\n" "$VERSION" > "$TMP_PROFILE/airootfs/etc/darth-linux-release"
 printf "Darth Linux %s // Live System\nAuthorized local use only.\n\n" "$VERSION" > "$TMP_PROFILE/airootfs/etc/issue"
 find "$TMP_PROFILE/airootfs/etc/skel" -type f -name '*.desktop' -exec chmod 755 {} +
-sed -i 's/^iso_label=.*/iso_label="DARTH_0_5"/' "$TMP_PROFILE/profiledef.sh"
+sed -i 's/^iso_label=.*/iso_label="DARTH_0_6"/' "$TMP_PROFILE/profiledef.sh"
 sed -i "s|^iso_name=.*|iso_name=\"darth-linux-${VERSION}\"|" "$TMP_PROFILE/profiledef.sh"
 sed -i 's/^iso_publisher=.*/iso_publisher="Darth Linux Project"/' "$TMP_PROFILE/profiledef.sh"
 sed -i 's/^iso_application=.*/iso_application="Darth Linux Live System"/' "$TMP_PROFILE/profiledef.sh"
