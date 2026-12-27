@@ -21,7 +21,7 @@ on:
       - "scripts/**"
       - ".github/workflows/build-iso.yml"
   push:
-    branches: [main, "upgrade/ui-security-toolkit-2026", "release/0.6-command-desktop"]
+    branches: [main, "upgrade/ui-security-toolkit-2026", "release/0.6-command-desktop", "release/0.6-darth-shell-redesign"]
     paths:
       - "build.sh"
       - "VERSION"
