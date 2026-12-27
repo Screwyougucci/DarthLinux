@@ -77,9 +77,9 @@ for token in ("DARTH APPS", "Darth Settings", "Darth Store", "Darth Command Cent
 
 welcome_desktop = (ROOT / "packaging/darth-welcome.desktop").read_text(encoding="utf-8")
 require("Exec=darth-welcome" in welcome_desktop, "Welcome desktop entry has the wrong command")
-autostart = PROFILE / "etc/skel/.config/autostart/darth-welcome.desktop"
-require(autostart.is_file() and "darth-welcome --first-run" in autostart.read_text(encoding="utf-8"),
-        "First-login Welcome autostart is missing")
+welcome_autostart = PROFILE / "etc/skel/.config/autostart/darth-welcome.desktop"
+require(not welcome_autostart.exists(),
+        "Welcome and Command Deck would compete for the first-login screen")
 audio = PROFILE / "etc/skel/.config/autostart/darth-audio-services.desktop"
 require(audio.is_file() and "pipewire.socket" in audio.read_text(encoding="utf-8")
         and "wireplumber.service" in audio.read_text(encoding="utf-8"),
