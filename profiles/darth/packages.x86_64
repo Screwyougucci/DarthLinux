@@ -94,6 +94,9 @@ edk2-ovmf
 
 pacman-contrib
 
+# Native app-store support
+flatpak
+
 # Authentication for graphical package installs in Darth Store
 polkit
 polkit-gnome
@@ -127,7 +130,10 @@ python-huggingface-hub
 llama-cpp
 
 # Audio stack and mixer
+alsa-utils
+sof-firmware
 pipewire
+pipewire-audio
 pipewire-alsa
 pipewire-pulse
 wireplumber
