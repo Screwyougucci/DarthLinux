@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Darth Audio Services
+Comment=Start PipeWire audio services for this desktop session
+Exec=systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
