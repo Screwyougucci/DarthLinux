@@ -301,7 +301,7 @@ class Store(Gtk.Application):
         def worker():
             try:
                 result = subprocess.run(args, text=True, capture_output=True,
-                                        timeout=1800, check=False)
+                                        check=False)
                 output = (result.stdout or "") + (result.stderr or "")
                 if result.returncode == 0:
                     if verify_package:
@@ -318,8 +318,6 @@ class Store(Gtk.Application):
                         message = success_message + ("\n" + output[-12000:] if output.strip() else "")
                 else:
                     message = f"Command failed (exit {result.returncode}).\n{output[-12000:]}"
-            except subprocess.TimeoutExpired:
-                message = "Package operation timed out after 30 minutes."
             except OSError as exc:
                 message = f"Could not start package manager: {exc}"
             GLib.idle_add(self.finish_operation, message)
