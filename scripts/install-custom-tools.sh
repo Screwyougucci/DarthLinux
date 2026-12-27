@@ -19,7 +19,7 @@ tools=(
   darth-watchtower darth-driver-manager darth-hwcheck darth-store
   darth-guardian darth-sentinel darth-recovery darth-privacy
   darth-lockdown darth-redlab darth-notes darth-installer
-  darth-terminal darth-files darth-installer-session darth-welcome darth-shell
+  darth-terminal darth-files darth-installer-session darth-welcome darth-shell darth-session
 )
 for tool in "${tools[@]}"; do
   source_file="$ROOT/tools/$tool"
@@ -32,12 +32,16 @@ desktop_entries=(
   darth-settings.desktop darth-watchtower.desktop
   darth-driver-manager.desktop darth-store.desktop
   darth-notes.desktop darth-installer.desktop
-  darth-terminal.desktop darth-files.desktop darth-welcome.desktop darth-shell.desktop
+  darth-terminal.desktop darth-files.desktop darth-welcome.desktop darth-shell.desktop darth.desktop
 )
 for desktop in "${desktop_entries[@]}"; do
   source_file="$ROOT/packaging/$desktop"
   [[ -f "$source_file" ]] || { echo "Missing desktop entry: $source_file" >&2; exit 1; }
-  install -Dm644 "$source_file" "/usr/share/applications/$desktop"
+  if [[ "$desktop" == "darth.desktop" ]]; then
+    install -Dm644 "$source_file" "/usr/share/xsessions/$desktop"
+  else
+    install -Dm644 "$source_file" "/usr/share/applications/$desktop"
+  fi
 done
 
 THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/themes/Darth-Command"
