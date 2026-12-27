@@ -29,7 +29,13 @@ def main() -> int:
         "base", "linux", "linux-firmware", "lightdm", "xfce4-session",
         "networkmanager", "nftables", "clamav", "nmap", "python",
     }
-    require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))\n    require("mesa" in packages and "libva-mesa-driver" not in packages, "Use the real mesa package, not the libva virtual provider.")\n    require("util-linux" in packages and "rfkill" not in packages, "rfkill is provided by util-linux, not a standalone package.")\n    require(len(packages) == len(set(packages)), "ISO package profile contains duplicate package entries.")\n    require("bind" not in packages, "Do not install the full BIND DNS server in the base desktop image.")\n    workflow = read(".github/workflows/build-iso.yml")\n    require("bash scripts/validate-package-names.sh" in workflow, "CI must validate ISO and optional toolkit package names.")
+    require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
+    require("mesa" in packages and "libva-mesa-driver" not in packages, "Use the real mesa package, not the libva virtual provider.")
+    require("util-linux" in packages and "rfkill" not in packages, "rfkill is provided by util-linux, not a standalone package.")
+    require(len(packages) == len(set(packages)), "ISO package profile contains duplicate package entries.")
+    require("bind" not in packages, "Do not install the full BIND DNS server in the base desktop image.")
+    workflow = read(".github/workflows/build-iso.yml")
+    require("bash scripts/validate-package-names.sh" in workflow, "CI must validate ISO and optional toolkit package names.")
 
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,
