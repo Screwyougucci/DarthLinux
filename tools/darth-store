@@ -47,13 +47,23 @@ CATALOG = [
     ("Sync", "Warpinator", "warpinator", "Local network file transfer"),
 ]
 DARTH_APPS = [
-    ("Darth Welcome", "darth-welcome", "Your first stop in the Command Edition"),
+    ("Darth Command Deck", "darth-shell", "The main Darth Linux desktop and application launcher"),
+    ("Darth Store", "darth-store", "Install and manage applications and games"),
+    ("Darth Welcome", "darth-welcome", "First-run setup and getting-started guide"),
     ("Darth Settings", "darth-settings", "Audio, display, network and system preferences"),
     ("Darth Command Center", "darth-control-center", "Hardware, network and security overview"),
     ("Darth Watchtower", "darth-watchtower", "System inspection and defensive tools"),
+    ("Darth Sentinel", "darth-sentinel", "Malware scanning and security checks"),
+    ("Darth Red Lab", "darth-redlab", "Authorized security testing tools"),
     ("Darth AI Manager", "darth-ai-manager", "Manage local AI models and inference"),
-    ("Darth Notes", "darth-notes", "Your local notes and workspace"),
     ("Darth Driver Manager", "darth-driver-manager", "Inspect and manage supported hardware drivers"),
+    ("Darth Notes", "darth-notes", "Your local notes and workspace"),
+    ("Darth Files", "darth-files", "File management"),
+    ("Darth Terminal", "darth-terminal", "Darth-branded terminal"),
+    ("Darth Recovery", "darth-recovery", "Backup and recovery tools"),
+    ("Darth Privacy", "darth-privacy", "Privacy and lockdown controls"),
+    ("Darth Guardian", "darth-guardian", "Firewall and network protection controls"),
+    ("Darth Proxy", "darth-proxy", "Proxy configuration and browsing tools"),
 ]
 FLATPAK_CATALOG = [
     ("Firefox", "org.mozilla.firefox"),
