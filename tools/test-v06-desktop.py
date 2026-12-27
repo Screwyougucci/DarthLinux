@@ -92,8 +92,8 @@ lightdm = PROFILE / "etc/lightdm/lightdm.conf"
 require(lightdm.is_file(), "Darth LightDM seat configuration is missing")
 if lightdm.is_file():
     lightdm_text = lightdm.read_text(encoding="utf-8")
-    require("autologin-user=darth" in lightdm_text and "autologin-session=xfce" in lightdm_text,
-            "LightDM does not autologin the unprivileged live user")
+    require("autologin-user=darth" in lightdm_text and "autologin-session=darth" in lightdm_text,
+            "LightDM does not autologin the unprivileged live user into the Darth desktop session")
     require("autologin-user=root" not in lightdm_text,
             "LightDM must never autologin root")
 
