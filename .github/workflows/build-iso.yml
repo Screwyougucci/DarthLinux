@@ -21,7 +21,7 @@ on:
       - "scripts/**"
       - ".github/workflows/build-iso.yml"
   push:
-    branches: [main, "upgrade/ui-security-toolkit-2026"]
+    branches: [main, "upgrade/ui-security-toolkit-2026", "release/0.6-command-desktop"]
     paths:
       - "build.sh"
       - "VERSION"
