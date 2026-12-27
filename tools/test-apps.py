@@ -39,6 +39,34 @@ class DarthFunctionalTests(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", "")}
     def tearDown(self): self.tmp.cleanup()
 
+    def test_security_toolkit_installer_uses_official_repo_packages(self):
+        if os.geteuid() != 0:
+            self.skipTest("Installer behavior test uses a fake pacman and requires the isolated CI root user.")
+        marker = self.root / "pacman-args.txt"
+        fake_command(self.bin, "pacman",
+            'printf "%s\\n" "$@" > "$DARTH_PACMAN_ARGS"')
+        result = run(["bash", ROOT / "scripts/install-security-tools.sh"],
+                     input_text="y\n",
+                     env={**self.env, "DARTH_PACMAN_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[:3], ["-Syu", "--needed", "--"])
+        for package in ("arp-scan", "bind-tools", "ssh-audit", "checksec", "gitleaks",
+                        "bandit", "wavemon", "testssl.sh"):
+            self.assertIn(package, args[3:])
+        for unsupported in ("bind", "netdiscover", "ffuf", "dirb", "dnsrecon"):
+            self.assertNotIn(unsupported, args[3:])
+
+    def test_installer_session_cancels_on_eof_before_launch(self):
+        marker = self.root / "archinstall-called"
+        fake_command(self.bin, "archinstall",
+            'touch "$DARTH_ARCHINSTALL_MARKER"')
+        result = run([TOOLS / "darth-installer-session"], input_text="",
+                     env={**self.env, "DARTH_ARCHINSTALL_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertFalse(marker.exists(), "EOF at the confirmation prompt must not launch archinstall.")
+        self.assertIn("cancelled", result.stdout.lower())
+
     def test_hardware_check_report_and_self_test(self):
         smoke = run([TOOLS / "darth-hwcheck", "--self-test"], env=self.env)
         self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
@@ -53,6 +81,9 @@ class DarthFunctionalTests(unittest.TestCase):
         wide = run([TOOLS / "darth-scope-scan", "10.0.0.0/8"], env=self.env)
         self.assertNotEqual(wide.returncode, 0)
         self.assertIn("exceeds /24", wide.stderr + wide.stdout)
+        excessive_timeout = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
+        self.assertNotEqual(excessive_timeout.returncode, 0)
+        self.assertIn("between 1 and 600", excessive_timeout.stderr + excessive_timeout.stdout)
         for special in ("127.0.0.1/32", "169.254.0.0/24", "0.0.0.0/24"):
             blocked = run([TOOLS / "darth-scope-scan", special], env=self.env)
             self.assertNotEqual(blocked.returncode, 0, special)
@@ -103,7 +134,7 @@ class DarthFunctionalTests(unittest.TestCase):
             tf.addfile(info, io.BytesIO(payload))
         destination = self.root / "pivot-restore"
         result = run([TOOLS / "darth-recovery", "restore", archive, destination],
-                     input_text="RESTORE\\n", env=self.env)
+                     input_text="RESTORE\n", env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "outside" / "escaped.txt").exists())
 
@@ -188,6 +219,64 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("already absent", result.stdout)
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(),
                          ["nft list table inet darth_filter"])
+
+    def test_recovery_rejects_archives_with_too_many_entries(self):
+        archive = self.root / "too-many-entries.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            for index in range(10001):
+                info = tarfile.TarInfo(f"entry-{index}")
+                info.size = 0
+                tf.addfile(info)
+        destination = self.root / "limited-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("10,000-entry", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_rejects_archives_over_expanded_size_limit(self):
+        import gzip
+        archive = self.root / "oversized.tar.gz"
+        member = tarfile.TarInfo("oversized.bin")
+        member.size = 2 * 1024 * 1024 * 1024 + 1
+        # A header-only fixture is sufficient: restore must reject the declared
+        # expanded size before trying to read or extract the file payload.
+        with gzip.open(archive, "wb") as stream:
+            stream.write(member.tobuf())
+            stream.write(bytes(1024))
+        destination = self.root / "oversized-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("2 GiB expanded", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_noninteractive_restore_cancels_cleanly(self):
+        import io
+        archive = self.root / "noninteractive.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            info = tarfile.TarInfo("safe.txt")
+            payload = b"safe"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "noninteractive-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cancelled", result.stdout + result.stderr)
+        self.assertFalse(destination.exists())
+
+    def test_redlab_detects_tshark_from_wireshark_cli(self):
+        fake_command(self.bin, "tshark", "exit 0")
+        result = run([TOOLS / "darth-redlab"], env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("[OK] tshark", result.stdout)
+        self.assertIn("wireshark-cli provides tshark", result.stdout)
+
+    def test_firewall_invalid_state_drop_precedes_guest_exceptions(self):
+        config = (ROOT / "profiles/darth/airootfs/etc/nftables.conf").read_text(encoding="utf-8")
+        self.assertLess(config.index("ct state invalid drop"), config.index('iifname "virbr*" udp dport'))
+        self.assertLess(config.index("ct state invalid drop"), config.index("ct state established,related accept"))
 
     def test_firewall_limits_libvirt_guest_access(self):
         config = (ROOT / "profiles/darth/airootfs/etc/nftables.conf").read_text(encoding="utf-8")
@@ -359,7 +448,7 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("[OK] nmap", result.stdout)
         self.assertIn("[OK] tcpdump", result.stdout)
-        self.assertIn("wireshark not installed", result.stdout)
+        self.assertIn("[--] tshark not installed", result.stdout)
         self.assertIn("darth-scope-scan 192.168.56.0/24", result.stdout)
         self.assertIn("AUTHORIZED TESTING", result.stdout)
 

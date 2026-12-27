@@ -42,10 +42,12 @@ done
 
 THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/themes/Darth-Command"
 install -d /usr/share/themes
-cp -a "$THEME_SOURCE" /usr/share/themes/Darth-Command
+install -d /usr/share/themes/Darth-Command
+cp -a "$THEME_SOURCE/." /usr/share/themes/Darth-Command/
 ICON_THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/icons/Darth-Command"
 install -d /usr/share/icons
-cp -a "$ICON_THEME_SOURCE" /usr/share/icons/Darth-Command
+install -d /usr/share/icons/Darth-Command
+cp -a "$ICON_THEME_SOURCE/." /usr/share/icons/Darth-Command/
 ICON_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/icons/hicolor/scalable/apps"
 install -d /usr/share/icons/hicolor/scalable/apps
 for icon in "$ICON_SOURCE"/*.svg; do
