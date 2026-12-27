@@ -58,7 +58,7 @@ fi
 BIN_DIR="$TMP_PROFILE/airootfs/usr/local/bin"
 APP_DIR="$TMP_PROFILE/airootfs/usr/share/applications"
 mkdir -p "$BIN_DIR" "$APP_DIR"
-for tool in darth-audit darth-scope-scan darth-center darth-av-scan darth-control-center darth-proxy darth-ai-manager darth-settings darth-watchtower darth-driver-manager darth-hwcheck darth-store darth-guardian darth-sentinel darth-recovery darth-privacy darth-lockdown darth-redlab darth-notes darth-installer darth-terminal darth-files darth-installer-session darth-welcome darth-shell; do
+for tool in darth-audit darth-scope-scan darth-center darth-av-scan darth-control-center darth-proxy darth-ai-manager darth-settings darth-watchtower darth-driver-manager darth-hwcheck darth-store darth-guardian darth-sentinel darth-recovery darth-privacy darth-lockdown darth-redlab darth-notes darth-installer darth-terminal darth-files darth-installer-session darth-welcome darth-shell darth-live-user-setup; do
   [[ -f "$ROOT_DIR/tools/$tool" ]] || die "Missing custom tool: $tool"
   install -Dm755 "$ROOT_DIR/tools/$tool" "$BIN_DIR/$tool"
 done
@@ -100,8 +100,11 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 StartupNotify=false
 EOF
-# Boot to the graphical desktop and show the LightDM login screen.
+# Prepare a dedicated unprivileged live account before LightDM starts.
+# The setup service is guarded by /run/archiso and is not installed on disk.
 mkdir -p "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants"
+ln -sf /usr/lib/systemd/system/darth-live-user.service "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants/darth-live-user.service"
+# Boot to the Darth desktop with safe live-user autologin; never autologin root.
 ln -sf /usr/lib/systemd/system/graphical.target "$TMP_PROFILE/airootfs/etc/systemd/system/default.target"
 ln -sf /usr/lib/systemd/system/lightdm.service "$TMP_PROFILE/airootfs/etc/systemd/system/display-manager.service"
 ln -sf /usr/lib/systemd/system/lightdm.service "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants/lightdm.service"
