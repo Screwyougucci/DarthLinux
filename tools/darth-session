@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Darth's own desktop session. Xfwm4 is used only as the window manager;
+# the visible desktop, app launcher and interaction surface are Darth Shell.
+export XDG_CURRENT_DESKTOP="Darth"
+export XDG_SESSION_DESKTOP="darth"
+export DESKTOP_SESSION="darth"
+
+start_helper() {
+  "$@" >/dev/null 2>&1 &
+}
+
+start_helper xfsettingsd
+start_helper xfwm4 --replace
+start_helper xfce4-power-manager
+start_helper nm-applet
+start_helper blueman-applet
+
+# Start the user audio graph before the first application opens.
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service     >/dev/null 2>&1 || true
+fi
+
+sleep 1
+exec darth-shell
