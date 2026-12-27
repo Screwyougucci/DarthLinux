@@ -70,7 +70,7 @@ class DarthShell(Gtk.Application):
         win.set_title("Darth Linux // Command")
         win.set_default_size(1180, 760)
         win.set_icon_name("darth-linux")
-        win.maximize()
+        win.fullscreen()
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         win.set_child(outer)
 
@@ -91,8 +91,8 @@ class DarthShell(Gtk.Application):
         settings.add_css_class("primary")
         settings.connect("clicked", lambda *_: launch("darth-settings", win))
         top.append(settings)
-        power = Gtk.Button(label="POWER")
-        power.connect("clicked", lambda *_: launch("xfce4-session-logout", win))
+        power = Gtk.Button(label="LOG OUT")
+        power.connect("clicked", lambda *_: self.quit())
         top.append(power)
 
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
