@@ -96,8 +96,11 @@ if lightdm.is_file():
     require("autologin-user=root" not in lightdm_text,
             "LightDM must never autologin root")
 
-require("darth-live-user.service" in build and "darth-live-user-setup" in build,
-        "ISO build does not install and enable live-user setup")
+require("darth-live-user.service" in build and "darth-live-user-setup" in build
+        and "/etc/systemd/system/darth-live-user.service" in build,
+        "ISO build does not install and correctly enable live-user setup")
+require("No root login or account creation is required" in shell.read_text(encoding="utf-8"),
+        "Command Deck does not explain the live-session login")
 
 store_source = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
 
