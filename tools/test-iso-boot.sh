@@ -32,10 +32,14 @@ boot_mode() {
   fi
   pid=$!
 
-  while (( elapsed < 180 )); do
-    # A graphical target message is not reliably emitted on a serial-only
-    # console. Verify the actual live-session services instead.
-    if grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null && grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null && grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null; then
+  # The full desktop ISO is slow to initialize under software emulation.
+  # Leave enough time for both BIOS and UEFI boots on hosted CI runners.
+  while (( elapsed < 360 )); do
+    # systemd inserts ANSI color escape codes between words; do not require
+    # a literal space immediately before the Netfilter Tables service name.
+    if grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null && \
+       grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null && \
+       grep -Eqi '(Started|Finished).*(Netfilter Tables|nftables)' "$serial_log" 2>/dev/null; then
       echo "PASS: $mode boot started LightDM, NetworkManager, and nftables; serial console reached the live login prompt."
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
@@ -50,7 +54,7 @@ boot_mode() {
 
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
-  echo "FAIL: $mode boot did not reach all expected live-system services." >&2
+  echo "FAIL: $mode boot did not reach all expected live-system services within 360 seconds." >&2
   echo "--- serial console (last 120 lines) ---" >&2
   tail -n 120 "$serial_log" 2>/dev/null || true
   echo "--- QEMU log (last 60 lines) ---" >&2
