@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Darth Welcome: first-login command deck for Darth Linux."""
+import sys
+import subprocess
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk, Gio, Gdk
+
+MARKER = Path.home() / ".config/darth-linux/welcome-seen"
+FIRST_RUN = "--first-run" in sys.argv
+
+
+def launch(command):
+    try:
+        subprocess.Popen([command], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+class DarthWelcome(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.darthlinux.Welcome",
+                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self):
+        if FIRST_RUN and MARKER.exists():
+            self.quit()
+            return
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+          window.darth { background: #080b11; color: #edf1f7; }
+          .darth label { color: #edf1f7; }
+          .darth .hero { color: #fff; font-size: 30px; font-weight: 900; letter-spacing: 3px; }
+          .darth .accent { color: #ff526b; font-size: 13px; font-weight: 800; letter-spacing: 3px; }
+          .darth .muted { color: #9ba7b8; font-size: 12px; }
+          .darth button { background: #171e29; color: #f4f6fa; border: 1px solid #39475a;
+            border-radius: 12px; padding: 13px 18px; font-weight: 700; }
+          .darth button:hover { background: #321723; border-color: #ef3455; }
+          .darth .primary { background: #a91635; border-color: #f04a65; }
+          .darth .primary:hover { background: #d32348; }
+          .darth .tile { background: #111823; border: 1px solid #2b3748; border-radius: 14px; padding: 16px; }
+        """)
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        win = Gtk.ApplicationWindow(application=self)
+        win.set_title("Darth Linux // Welcome")
+        win.set_default_size(900, 650)
+        win.set_resizable(True)
+        win.add_css_class("darth")
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        root.set_margin_top(28); root.set_margin_bottom(26)
+        root.set_margin_start(34); root.set_margin_end(34)
+        win.set_child(root)
+
+        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=26)
+        root.append(hero)
+        emblem = Gtk.Image.new_from_file("/usr/share/darth-linux/darth-mask.svg")
+        emblem.set_pixel_size(230)
+        emblem.set_valign(Gtk.Align.CENTER)
+        hero.append(emblem)
+        copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        copy.set_valign(Gtk.Align.CENTER)
+        hero.append(copy)
+        kicker = Gtk.Label(label="WELCOME TO THE COMMAND EDITION")
+        kicker.add_css_class("accent"); kicker.set_xalign(0); copy.append(kicker)
+        title = Gtk.Label(label="DARTH LINUX")
+        title.add_css_class("hero"); title.set_xalign(0); copy.append(title)
+        tagline = Gtk.Label(label="Your system. Your command.")
+        tagline.set_xalign(0); copy.append(tagline)
+        detail = Gtk.Label(label="A security-focused desktop with tools built into the experience.\nStart with settings, discover apps, or open mission control.")
+        detail.set_xalign(0); detail.set_wrap(True); detail.add_css_class("muted"); copy.append(detail)
+
+        section = Gtk.Label(label="YOUR DARTH APPS")
+        section.add_css_class("accent"); section.set_xalign(0); root.append(section)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12)
+        grid.set_column_homogeneous(True)
+        root.append(grid)
+
+        apps = [
+            ("DARTH SETTINGS", "Audio, display, network and system preferences", "darth-settings"),
+            ("DARTH STORE", "Discover and install Linux apps and games", "darth-store"),
+            ("COMMAND CENTER", "Hardware, network and security overview", "darth-control-center"),
+            ("WATCHTOWER", "System checks and defensive tools", "darth-watchtower"),
+        ]
+        for index, (name, description, command) in enumerate(apps):
+            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tile.add_css_class("tile")
+            label = Gtk.Label(label=name); label.set_xalign(0); label.add_css_class("accent")
+            tile.append(label)
+            desc = Gtk.Label(label=description); desc.set_xalign(0); desc.set_wrap(True); desc.add_css_class("muted")
+            tile.append(desc)
+            button = Gtk.Button(label="OPEN")
+            button.connect("clicked", lambda _b, cmd=command: launch(cmd))
+            tile.append(button)
+            grid.attach(tile, index % 2, index // 2, 1, 1)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        footer.set_halign(Gtk.Align.END)
+        root.append(footer)
+        note = Gtk.Label(label="Darth Linux 0.6 • Command Edition")
+        note.add_css_class("muted"); footer.append(note)
+        enter = Gtk.Button(label="ENTER DARTH LINUX")
+        enter.add_css_class("primary")
+        enter.connect("clicked", lambda *_: self.dismiss(win))
+        footer.append(enter)
+        win.connect("close-request", self.on_close)
+        win.present()
+
+    def dismiss(self, win):
+        MARKER.parent.mkdir(parents=True, exist_ok=True)
+        MARKER.write_text("seen\n", encoding="utf-8")
+        win.close()
+
+    def on_close(self, *_):
+        if FIRST_RUN:
+            MARKER.parent.mkdir(parents=True, exist_ok=True)
+            MARKER.write_text("seen\n", encoding="utf-8")
+        return False
+
+
+if __name__ == "__main__":
+    DarthWelcome().run(None)

@@ -46,6 +46,25 @@ CATALOG = [
     ("Sync", "Syncthing", "syncthing", "Continuous file synchronization"),
     ("Sync", "Warpinator", "warpinator", "Local network file transfer"),
 ]
+DARTH_APPS = [
+    ("Darth Command Deck", "darth-shell", "The main Darth Linux desktop and application launcher"),
+    ("Darth Store", "darth-store", "Install and manage applications and games"),
+    ("Darth Welcome", "darth-welcome", "First-run setup and getting-started guide"),
+    ("Darth Settings", "darth-settings", "Audio, display, network and system preferences"),
+    ("Darth Command Center", "darth-control-center", "Hardware, network and security overview"),
+    ("Darth Watchtower", "darth-watchtower", "System inspection and defensive tools"),
+    ("Darth Sentinel", "darth-sentinel", "Malware scanning and security checks"),
+    ("Darth Red Lab", "darth-redlab", "Authorized security testing tools"),
+    ("Darth AI Manager", "darth-ai-manager", "Manage local AI models and inference"),
+    ("Darth Driver Manager", "darth-driver-manager", "Inspect and manage supported hardware drivers"),
+    ("Darth Notes", "darth-notes", "Your local notes and workspace"),
+    ("Darth Files", "darth-files", "File management"),
+    ("Darth Terminal", "darth-terminal", "Darth-branded terminal"),
+    ("Darth Recovery", "darth-recovery", "Backup and recovery tools"),
+    ("Darth Privacy", "darth-privacy", "Privacy and lockdown controls"),
+    ("Darth Guardian", "darth-guardian", "Firewall and network protection controls"),
+    ("Darth Proxy", "darth-proxy", "Proxy configuration and browsing tools"),
+]
 FLATPAK_CATALOG = [
     ("Firefox", "org.mozilla.firefox"),
     ("GIMP", "org.gimp.GIMP"),
@@ -118,9 +137,9 @@ class Store(Gtk.Application):
         title.set_xalign(0)
         root.append(title)
         intro = Gtk.Label(
-            label="Search official Arch repositories for packages with recognized open-source license identifiers. "
-                  "Pacman installs show a dependency preview first. Optional Flathub apps are separate. "
-                  "AUR search is community metadata only: licenses are not verified here, and Darth Store never runs AUR build scripts."
+            label="Discover software in the Darth catalog, install trusted system packages, and explore optional Flathub apps. "
+                  "Every system-package install shows a dependency preview first. Community AUR entries are metadata only: "
+                  "Darth Store never downloads or executes community build scripts."
         )
         intro.set_xalign(0)
         intro.set_wrap(True)
@@ -134,10 +153,10 @@ class Store(Gtk.Application):
         self.entry.connect("activate", self.search)
         search_row.append(self.entry)
         self.source_selector = Gtk.DropDown.new_from_strings([
-            "Official Arch repos", "AUR community packages"
+            "Darth System Catalog", "Community (AUR)"
         ])
         self.source_selector.set_tooltip_text(
-            "AUR entries are community build recipes, not official Arch packages."
+            "Community entries are user-submitted Arch ecosystem build recipes, not part of the Darth system catalog."
         )
         search_row.append(self.source_selector)
         search_button = Gtk.Button(label="Search")
@@ -146,7 +165,7 @@ class Store(Gtk.Application):
         installed_button = Gtk.Button(label="Installed packages")
         installed_button.connect("clicked", self.installed)
         search_row.append(installed_button)
-        flathub_button = Gtk.Button(label="Enable Flathub (optional)")
+        flathub_button = Gtk.Button(label="Enable Flathub")
         flathub_button.connect("clicked", self.enable_flathub)
         search_row.append(flathub_button)
 
@@ -192,8 +211,42 @@ class Store(Gtk.Application):
             self.results.remove(child)
             child = nxt
 
+    def launch_darth_app(self, command):
+        try:
+            subprocess.Popen([command], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.set_status(f"Launching {command}…")
+        except OSError as exc:
+            self.set_status(f"Could not launch {command}: {exc}")
+
     def show_catalog(self):
         self.clear_results()
+        heading = Gtk.Label(label="DARTH APPS  //  BUILT INTO YOUR SYSTEM")
+        heading.set_xalign(0)
+        heading.add_css_class("heading")
+        self.results.append(heading)
+        for name, command, description in DARTH_APPS:
+            row = Gtk.Box(spacing=10)
+            details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            details.set_hexpand(True)
+            label = Gtk.Label(label=name)
+            label.set_xalign(0)
+            label.add_css_class("heading")
+            details.append(label)
+            subtitle = Gtk.Label(label=description)
+            subtitle.set_xalign(0)
+            subtitle.set_wrap(True)
+            subtitle.add_css_class("dim-label")
+            details.append(subtitle)
+            row.append(details)
+            button = Gtk.Button(label="Open")
+            button.connect("clicked", lambda _b, cmd=command: self.launch_darth_app(cmd))
+            row.append(button)
+            self.results.append(row)
+
+        heading = Gtk.Label(label="DISCOVER MORE APPS")
+        heading.set_xalign(0)
+        heading.add_css_class("heading")
+        self.results.append(heading)
         current = None
         for category, name, package, description in CATALOG:
             if category != current:
@@ -284,7 +337,7 @@ class Store(Gtk.Application):
         url = AUR_RPC_URL + encoded + "?by=name-desc"
         request = urllib.request.Request(
             url,
-            headers={"User-Agent": "DarthLinuxStore/0.5 (read-only AUR search)",
+            headers={"User-Agent": "DarthLinuxStore/0.6 (read-only AUR search)",
                      "Accept": "application/json"},
         )
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -406,7 +459,7 @@ class Store(Gtk.Application):
         if source == 1:
             self.set_status("Searching AUR community metadata. No build scripts will be run…")
         else:
-            self.set_status("Searching official Arch repositories and checking package licenses…")
+            self.set_status("Searching Darth system repositories and checking package licenses…")
 
         def worker():
             try:

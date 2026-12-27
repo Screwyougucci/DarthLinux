@@ -181,6 +181,11 @@ class DarthSettings(Gtk.Application):
         a.append(refresh_audio)
         media_controls(a)
         action(a, "Open advanced audio mixer", ["pavucontrol"], "Choose output devices, input devices, per-app volume and profiles.")
+        action(a, "Restart audio services",
+               ["systemctl", "--user", "restart", "pipewire", "pipewire-pulse", "wireplumber"],
+               "Use this if your audio devices disappear or the sound server stops responding.")
+        action(a, "Test speakers", ["speaker-test", "-c", "2", "-t", "wav", "-l", "1"],
+               "Plays a short left/right test through the current default output.")
         action(a, "Open XFCE sound settings", ["xfce4-settings-manager"])
 
         mic = section(audio, "MICROPHONE / INPUT", "Input device selection and microphone levels are managed by the audio mixer.")

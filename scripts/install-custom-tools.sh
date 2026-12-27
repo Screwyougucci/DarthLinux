@@ -4,7 +4,7 @@ set -Eeuo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo bash scripts/install-custom-tools.sh" >&2; exit 1; }
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
-[[ "$VERSION" == "0.5" ]] || { echo "This installer expects Darth Linux 0.5 sources." >&2; exit 1; }
+[[ "$VERSION" == "0.6" ]] || { echo "This installer expects Darth Linux 0.6 sources." >&2; exit 1; }
 command -v pacman >/dev/null 2>&1 || { echo "This helper is intended for an Arch Linux installation." >&2; exit 1; }
 
 mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' "$ROOT/profiles/darth/packages.x86_64")
@@ -19,7 +19,7 @@ tools=(
   darth-watchtower darth-driver-manager darth-hwcheck darth-store
   darth-guardian darth-sentinel darth-recovery darth-privacy
   darth-lockdown darth-redlab darth-notes darth-installer
-  darth-terminal darth-files darth-installer-session
+  darth-terminal darth-files darth-installer-session darth-welcome darth-shell darth-session
 )
 for tool in "${tools[@]}"; do
   source_file="$ROOT/tools/$tool"
@@ -32,12 +32,16 @@ desktop_entries=(
   darth-settings.desktop darth-watchtower.desktop
   darth-driver-manager.desktop darth-store.desktop
   darth-notes.desktop darth-installer.desktop
-  darth-terminal.desktop darth-files.desktop
+  darth-terminal.desktop darth-files.desktop darth-welcome.desktop darth-shell.desktop darth.desktop
 )
 for desktop in "${desktop_entries[@]}"; do
   source_file="$ROOT/packaging/$desktop"
   [[ -f "$source_file" ]] || { echo "Missing desktop entry: $source_file" >&2; exit 1; }
-  install -Dm644 "$source_file" "/usr/share/applications/$desktop"
+  if [[ "$desktop" == "darth.desktop" ]]; then
+    install -Dm644 "$source_file" "/usr/share/xsessions/$desktop"
+  else
+    install -Dm644 "$source_file" "/usr/share/applications/$desktop"
+  fi
 done
 
 THEME_SOURCE="$ROOT/profiles/darth/airootfs/usr/share/themes/Darth-Command"
@@ -58,18 +62,24 @@ install -Dm644 "$ROOT/profiles/darth/airootfs/etc/lightdm/lightdm-gtk-greeter.co
   /etc/lightdm/lightdm-gtk-greeter.conf
 install -Dm644 "$ROOT/profiles/darth/airootfs/etc/nftables.conf" /etc/nftables.conf
 install -Dm644 "$ROOT/profiles/darth/airootfs/etc/darth-linux-release" /etc/darth-linux-release
+install -Dm644 "$ROOT/profiles/darth/airootfs/etc/os-release" /etc/os-release
+install -Dm644 "$ROOT/profiles/darth/airootfs/usr/share/darth-linux/darth-mask.svg" /usr/share/darth-linux/darth-mask.svg
 printf 'Darth Linux %s // Installed System\n' "$VERSION" > /etc/issue
 
 # Preserve existing user preferences while supplying Darth defaults for any
 # settings files that have not yet been created.
-install -d /etc/skel/.config
+install -d /etc/skel/.config /etc/skel/Desktop
 cp -an "$ROOT/profiles/darth/airootfs/etc/skel/.config/." /etc/skel/.config/
+for desktop in darth-welcome.desktop darth-control-center.desktop darth-settings.desktop darth-store.desktop darth-watchtower.desktop darth-files.desktop darth-shell.desktop; do
+  install -m755 "$ROOT/packaging/$desktop" "/etc/skel/Desktop/$desktop"
+done
 install -m644 "$ROOT/profiles/darth/airootfs/etc/skel/.bashrc" /etc/skel/.bashrc
 if [[ -n "${SUDO_USER:-}" ]] && getent passwd "$SUDO_USER" >/dev/null; then
   user_home="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
   user_group="$(id -gn "$SUDO_USER")"
-  install -d -o "$SUDO_USER" -g "$user_group" "$user_home/.config"
+  install -d -o "$SUDO_USER" -g "$user_group" "$user_home/.config" "$user_home/Desktop"
   cp -an /etc/skel/.config/. "$user_home/.config/"
+  cp -an /etc/skel/Desktop/. "$user_home/Desktop/"
   for relative in gtk-3.0/settings.ini gtk-4.0/settings.ini \
       gtk-3.0/gtk.css gtk-4.0/gtk.css \
       xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml \

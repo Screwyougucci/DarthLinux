@@ -129,12 +129,12 @@ for desktop_path in (ROOT / "packaging").glob("*.desktop"):
         sys.exit(f"Desktop launcher does not use the Darth icon: {desktop_path.name}")
 
 version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-if version != "0.5":
-    sys.exit(f"Expected Darth Linux 0.5, found {version}")
+if version != "0.6":
+    sys.exit(f"Expected Darth Linux 0.6, found {version}")
 for path in (ROOT / "profiles/darth/airootfs/etc/darth-linux-release",
              ROOT / "profiles/darth/boot/splash.svg", wallpaper):
-    if "0.5" not in path.read_text(encoding="utf-8"):
-        sys.exit(f"Darth Linux 0.5 identity missing from {path.relative_to(ROOT)}")
+    if "0.6" not in path.read_text(encoding="utf-8"):
+        sys.exit(f"Darth Linux 0.6 identity missing from {path.relative_to(ROOT)}")
 
 settings_source = (ROOT / "tools/darth-settings").read_text(encoding="utf-8")
 for token in ("checkupdates", "--nocolor", "pkexec", "/usr/bin/pacman", '"-Syu"',
@@ -144,7 +144,7 @@ for token in ("checkupdates", "--nocolor", "pkexec", "/usr/bin/pacman", '"-Syu"'
 for token in ("VERSION", "darth-linux-${VERSION}", "darth-terminal", "darth-files",
               "darth-installer-session", "darth-linux-release"):
     if token not in build_script:
-        sys.exit(f"0.5 image build integration regression: missing {token}")
+        sys.exit(f"0.6 image build integration regression: missing {token}")
 
 store = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
 for token in ("SEARCH_RE", "OFFICIAL_REPOSITORIES", '"pacman", "-Ss"', "re.escape(query)"):

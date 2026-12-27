@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Darth Command Deck
+Comment=The Darth Linux desktop command surface
+Exec=darth-shell
+Icon=darth-linux
+Terminal=false
+Categories=System;

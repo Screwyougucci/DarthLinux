@@ -54,13 +54,22 @@ for desktop in sorted(packaging.glob("*.desktop")):
     if match and not (TOOLS / match.group(1)).is_file():
         fail(f"{desktop.relative_to(ROOT)} launches missing app {match.group(1)}")
 
-# The live image and installed-system setup must both package every app.
-for script_name in ("build.sh", "scripts/install-custom-tools.sh"):
-    script = ROOT / script_name
-    text = script.read_text(encoding="utf-8")
-    for app in apps:
-        if app.name not in text:
-            fail(f"{script_name} does not include {app.name}")
+# The live image packages every app. The ephemeral live-account bootstrap is
+# intentionally excluded from the installed-system helper: it must never create
+# a passwordless temporary account on an already-installed machine.
+for app in apps:
+    if app.name not in (ROOT / "build.sh").read_text(encoding="utf-8"):
+        fail(f"build.sh does not include {app.name}")
+
+installed_only_exclusions = {"darth-live-user-setup"}
+installer_text = (ROOT / "scripts/install-custom-tools.sh").read_text(encoding="utf-8")
+for app in apps:
+    if app.name in installed_only_exclusions:
+        if app.name in installer_text:
+            fail(f"installed-system helper must not install live-only tool {app.name}")
+        continue
+    if app.name not in installer_text:
+        fail(f"scripts/install-custom-tools.sh does not include {app.name}")
 
 # Check shell scripts that participate in building/installing the OS.
 shell_scripts = [ROOT / "build.sh", *sorted((ROOT / "scripts").glob("*.sh"))]

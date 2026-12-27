@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Darth Welcome
+Comment=Your first stop in the Darth Linux Command Edition
+Exec=darth-welcome
+Icon=darth-linux
+Terminal=false
+Categories=System;
+StartupNotify=true

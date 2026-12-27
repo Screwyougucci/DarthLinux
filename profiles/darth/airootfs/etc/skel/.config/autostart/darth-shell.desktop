@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Darth Command Deck
+Comment=Start the Darth Linux command desktop
+Exec=darth-shell
+OnlyShowIn=XFCE;
+NoDisplay=false
+StartupNotify=true

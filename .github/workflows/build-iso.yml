@@ -21,7 +21,7 @@ on:
       - "scripts/**"
       - ".github/workflows/build-iso.yml"
   push:
-    branches: [main, "upgrade/ui-security-toolkit-2026"]
+    branches: [main, "upgrade/ui-security-toolkit-2026", "release/0.6-command-desktop", "release/0.6-darth-shell-redesign"]
     paths:
       - "build.sh"
       - "VERSION"
@@ -68,8 +68,9 @@ jobs:
               python tools/darth-hwcheck --self-test
               python tools/check-store-catalog.py
               python tools/check-desktop-config.py
+              python tools/test-v06-desktop.py
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
-              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh
+              bash -n build.sh scripts/install-custom-tools.sh scripts/install-security-tools.sh tools/darth-session tools/darth-live-user-setup
             '
 
   build-iso:
@@ -113,7 +114,7 @@ jobs:
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: darth-linux-0.5-live-iso
+          name: darth-linux-0.6-live-iso
           path: |
             out/*.iso
             out/SHA256SUMS
