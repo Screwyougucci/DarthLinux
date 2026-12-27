@@ -4,7 +4,14 @@ set -Eeuo pipefail
 # This script runs only in the ephemeral live ISO, before LightDM starts.
 # Never create or modify this account on an installed system.
 if ! id darth >/dev/null 2>&1; then
-  useradd --create-home --user-group --groups wheel,audio,video,storage,optical,input --shell /bin/bash darth
+  groups=(wheel)
+  for group in audio video storage optical input; do
+    if getent group "$group" >/dev/null 2>&1; then
+      groups+=("$group")
+    fi
+  done
+  group_csv="$(IFS=,; printf '%s' "${groups[*]}")"
+  useradd --create-home --user-group --groups "$group_csv" --shell /bin/bash darth
 fi
 install -d -o darth -g darth -m 0750 /home/darth
 if [[ ! -e /home/darth/.config ]]; then
