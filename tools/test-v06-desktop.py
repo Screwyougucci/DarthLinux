@@ -65,6 +65,7 @@ installer = (ROOT / "scripts/install-custom-tools.sh").read_text(encoding="utf-8
 for name, source in (("build.sh", build), ("installer", installer)):
     require("darth-welcome" in source, f"{name} does not install Darth Welcome")
     require("darth-shell" in source, f"{name} does not install Darth Shell")
+    require("darth-session" in source, f"{name} does not install the Darth desktop session")
     require("darth-welcome.desktop" in source, f"{name} does not install the Welcome launcher")
 require("SKEL_DIR/Desktop" in build, "ISO build does not create visible desktop shortcuts")
 require("darth-store.desktop" in build, "ISO build does not add the Store desktop shortcut")
@@ -102,6 +103,23 @@ require("darth-live-user.service" in build and "darth-live-user-setup" in build
 require("No root login or account creation is required" in shell.read_text(encoding="utf-8"),
         "Command Deck does not explain the live-session login")
 
+
+session_script = ROOT / "tools/darth-session"
+try:
+    ast.parse(session_script.read_text(encoding="utf-8"), filename=str(session_script))
+except (OSError, SyntaxError) as exc:
+    failures.append(f"Darth session launcher is invalid: {exc}")
+session_entry = ROOT / "packaging/darth.desktop"
+require(session_entry.is_file() and "Exec=/usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
+        "Darth desktop session entry is missing or incorrect")
+require("darth-session" in build and "usr/share/xsessions" in build,
+        "ISO build does not register the dedicated Darth session")
+require("darth-session" in installer and "usr/share/xsessions" in installer,
+        "Installed-system helper does not offer the Darth session")
+if lightdm.is_file():
+    require("user-session=darth" in lightdm_text and "autologin-session=darth" in lightdm_text,
+            "Live LightDM is not selecting the Darth session")
+
 store_source = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
 
 # Every first-party Store listing must map to a real script and be installed by the ISO.
@@ -129,10 +147,9 @@ require("Exec=darth-welcome" in welcome_desktop, "Welcome desktop entry has the 
 welcome_autostart = PROFILE / "etc/skel/.config/autostart/darth-welcome.desktop"
 require(not welcome_autostart.exists(),
         "Welcome and Command Deck would compete for the first-login screen")
-audio = PROFILE / "etc/skel/.config/autostart/darth-audio-services.desktop"
-require(audio.is_file() and "pipewire.socket" in audio.read_text(encoding="utf-8")
-        and "wireplumber.service" in audio.read_text(encoding="utf-8"),
-        "PipeWire user services are not started in XFCE")
+session_source = session_script.read_text(encoding="utf-8")
+require("pipewire.socket" in session_source and "wireplumber.service" in session_source,
+        "Darth desktop session does not start PipeWire user services")
 
 for desktop in ("darth-welcome.desktop", "darth-control-center.desktop", "darth-settings.desktop",
                 "darth-store.desktop", "darth-watchtower.desktop", "darth-files.desktop"):
