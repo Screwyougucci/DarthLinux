@@ -2,7 +2,10 @@
 
 **A lightweight, Arch Linux-based desktop distribution with a Sith-inspired identity and security-first defaults.**
 
-> **Project status: Darth Linux 0.5 preview.** The repository is configured to build a versioned `darth-linux-0.5` ISO. The current 0.5 image is experimental until the latest Actions build passes and the ISO is boot-tested in UEFI, BIOS, and a VM. It is not yet a stable release.
+> **Project status: Darth Linux 0.6 Command Edition in development.** The 0.6 branch adds a branded first-login command deck, visible Darth app launchers, a distinct OS identity, Flatpak support, and an improved audio baseline. It remains experimental until CI passes and the ISO is tested in UEFI, BIOS, virtual machines, and physical hardware.
+
+## Darth Linux 0.6 Command Edition
+See [the 0.6 release notes](docs/DARTH-LINUX-0.6.md) for the new Welcome command deck, Sith-inspired artwork, visible Settings and Store shortcuts, Flatpak support, and PipeWire audio improvements.
 
 ## Goals
 - Run well on older laptops and low-resource computers.
@@ -75,7 +78,7 @@ The XFCE profile includes lightweight system monitors, ClamAV, and ClamUI. Custo
 - `docs/TESTING.md` — validation checklist
 
 ## Testing status
-A previous development ISO build succeeded, but that does not validate version 0.5. The 0.5 workflow checks Python and shell syntax, desktop entries, catalog integrity, firewall syntax, and builds the ISO. A successful CI build still does not prove the image boots, installs, updates, or supports every hardware configuration. See [docs/TESTING.md](docs/TESTING.md) and [the 0.5 preview notes](docs/DARTH-LINUX-0.5.md).
+A previous development ISO build succeeded, but that does not validate version 0.6. The 0.6 workflow checks Python and shell syntax, desktop entries, catalog integrity, firewall syntax, and builds the ISO. A successful CI build still does not prove the image boots, installs, updates, or supports every hardware configuration. See [docs/TESTING.md](docs/TESTING.md) and [the 0.5 preview notes](docs/DARTH-LINUX-0.5.md).
 
 ## License
 Unless otherwise noted, project source and original artwork are offered under the MIT License. Third-party components retain their own licenses.
