@@ -544,6 +544,11 @@ class GtkBehaviorTests(unittest.TestCase):
         app = start_app(ns, "DarthSettings")
         win = first_window(app)
 
+        find_button(win, "Restart audio services").emit("clicked")
+        self.assertIn(["systemctl", "--user", "restart", "pipewire", "pipewire-pulse", "wireplumber"], popens)
+        find_button(win, "Test speakers").emit("clicked")
+        self.assertIn(["speaker-test", "-c", "2", "-t", "wav", "-l", "1"], popens)
+
         check = find_button(win, "Check for updates")
         install = find_button(win, "Install system updates")
         flatpak = find_button(win, "Update Flatpak apps")
