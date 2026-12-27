@@ -31,3 +31,14 @@ Do not call an image a release until the checks below are completed and recorded
 
 ## Release gate
 A release requires successful build logs, SHA-256 checksum, VM boot results, installation results, encryption verification, and known issues. Until then, mark images experimental.
+
+
+## Darth Linux 0.6 Command Edition
+- [ ] Confirm the live system reports DarthLinux 0.6 from /etc/os-release and Fastfetch.
+- [ ] Confirm first-login Welcome opens once and all four main app buttons work.
+- [ ] Confirm desktop shortcuts and Plank launchers open Settings, Store, Command Center, Watchtower, and Files.
+- [ ] Confirm Flatpak is installed and Flathub can be enabled explicitly from Darth Store.
+- [ ] Confirm PipeWire, PipeWire Pulse, and WirePlumber are active after XFCE login.
+- [ ] Test HDMI audio, analog audio, microphone input, Bluetooth audio, mute, and volume controls on physical hardware.
+- [ ] Confirm the Sith-inspired boot splash and wallpaper render at common resolutions.
+- [ ] Confirm the live ISO remains safe for dual-boot testing and does not automatically install or repartition disks.
