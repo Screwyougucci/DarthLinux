@@ -29,6 +29,23 @@ for package in ("flatpak", "pipewire-audio", "pipewire-alsa", "pipewire-pulse",
                 "wireplumber", "alsa-utils", "sof-firmware"):
     require(package in packages, f"Required 0.6 package missing: {package}")
 
+shell = ROOT / "tools/darth-shell"
+try:
+    ast.parse(shell.read_text(encoding="utf-8"), filename=str(shell))
+except (OSError, SyntaxError) as exc:
+    failures.append(f"Darth Shell source is invalid: {exc}")
+
+shell_desktop = ROOT / "packaging/darth-shell.desktop"
+require(shell_desktop.is_file() and "Exec=darth-shell" in shell_desktop.read_text(encoding="utf-8"),
+        "Darth Command Deck application launcher is missing or incorrect")
+shell_autostart = PROFILE / "etc/skel/.config/autostart/darth-shell.desktop"
+require(shell_autostart.is_file() and "Exec=darth-shell" in shell_autostart.read_text(encoding="utf-8"),
+        "Darth Command Deck does not autostart in the live session")
+for app in ("darth-store", "darth-settings", "darth-control-center", "darth-watchtower",
+            "darth-sentinel", "darth-redlab", "darth-driver-manager", "darth-ai-manager",
+            "darth-notes", "darth-files", "darth-terminal", "darth-recovery"):
+    require(app in shell.read_text(encoding="utf-8"), f"Darth Command Deck missing app action: {app}")
+
 welcome = ROOT / "tools/darth-welcome"
 try:
     ast.parse(welcome.read_text(encoding="utf-8"), filename=str(welcome))
@@ -47,6 +64,7 @@ build = (ROOT / "build.sh").read_text(encoding="utf-8")
 installer = (ROOT / "scripts/install-custom-tools.sh").read_text(encoding="utf-8")
 for name, source in (("build.sh", build), ("installer", installer)):
     require("darth-welcome" in source, f"{name} does not install Darth Welcome")
+    require("darth-shell" in source, f"{name} does not install Darth Shell")
     require("darth-welcome.desktop" in source, f"{name} does not install the Welcome launcher")
 require("SKEL_DIR/Desktop" in build, "ISO build does not create visible desktop shortcuts")
 require("darth-store.desktop" in build, "ISO build does not add the Store desktop shortcut")
@@ -83,4 +101,4 @@ if failures:
     for failure in failures:
         print("FAIL:", failure)
     sys.exit(1)
-print("PASS: Darth Linux 0.6 identity, first-login Welcome, Store shortcuts, PipeWire and artwork.")
+print("PASS: Darth Linux 0.6 identity, Command Deck, first-login Welcome, Store shortcuts, PipeWire and artwork.")
