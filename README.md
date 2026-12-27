@@ -2,15 +2,15 @@
 
 **A lightweight, Arch Linux-based desktop distribution with a Sith-inspired identity and security-first defaults.**
 
-> **Project status: Darth Linux 0.6 Command Edition in development.** The 0.6 branch adds a branded first-login command deck, visible Darth app launchers, a distinct OS identity, Flatpak support, and an improved audio baseline. It remains experimental until CI passes and the ISO is tested in UEFI, BIOS, virtual machines, and physical hardware.
+> **Project status: Darth Linux 0.6 Command Edition in development.** The 0.6 branch adds a dedicated Darth desktop session, full-screen Command Deck, first-party app catalog, safe live-user autologin, a distinct OS identity, Flatpak support, and an improved PipeWire audio baseline. It remains experimental until CI passes and the ISO is tested in UEFI, BIOS, virtual machines, and physical hardware.
 
 ## Darth Linux 0.6 Command Edition
-See [the 0.6 release notes](docs/DARTH-LINUX-0.6.md) for the new Welcome command deck, Sith-inspired artwork, visible Settings and Store shortcuts, Flatpak support, and PipeWire audio improvements.
+See [the 0.6 release notes](docs/DARTH-LINUX-0.6.md), [Darth desktop session design](docs/DARTH-DESKTOP-SESSION.md), and [live login behavior](docs/LIVE-LOGIN.md) for the Command Deck, Sith-inspired artwork, first-party Darth app catalog, safe live login, Flatpak support, and PipeWire audio improvements.
 
 ## Goals
 - Run well on older laptops and low-resource computers.
 - Provide a bootable live USB and an installable system.
-- Use XFCE for a responsive desktop.
+- Use the first-party Darth Shell as the primary desktop, with a proven lightweight window manager underneath.
 - Make full-disk encryption available during installation.
 - Ship sensible network-security defaults and useful defensive tools.
 - Keep the base system lean, transparent, and free of project-added telemetry.
@@ -89,7 +89,7 @@ The Control Center includes **Darth Proxy**, a utility for saving multiple provi
 
 ## Booted desktop experience
 
-Darth Linux is configured to boot to a graphical LightDM login and XFCE desktop. The default top panel includes a searchable Whisker application menu, running-window list, system tray, volume control, and clock. A Plank dock starts with Firefox, file manager, terminal, and the Darth Settings, Control Center, and AI Manager launchers. NetworkManager, Bluetooth, and power applets start with the desktop session. See [docs/DESKTOP-BOOT.md](docs/DESKTOP-BOOT.md).
+Darth Linux 0.6 registers its own **Darth Linux** LightDM session. The live ISO prepares an unprivileged temporary `darth` account and signs into it automatically; users should not need to guess a root password or create an account just to try the live desktop. The session starts the full-screen Darth Command Deck, the first-party app launcher, and background services for networking, Bluetooth, power management, display settings, and PipeWire audio. Xfwm4 is retained as the window manager; the XFCE desktop session and panel are not launched. See [docs/DARTH-DESKTOP-SESSION.md](docs/DARTH-DESKTOP-SESSION.md) and [docs/LIVE-LOGIN.md](docs/LIVE-LOGIN.md).
 
 ## Expanded System Settings
 
