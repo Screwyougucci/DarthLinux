@@ -8,7 +8,7 @@ Darth Linux 0.6 focuses on making the live desktop feel like a cohesive operatin
 - **Sith-inspired boot and desktop art:** the boot splash and default wallpaper use original Darth mask artwork; the welcome screen reuses the same emblem.
 - **Darth Welcome:** a first-login GTK4 command deck provides direct access to Darth Settings, Darth Store, Command Center, and Watchtower. It can also be launched from the applications menu or dock.
 - **Visible first-party apps:** desktop shortcuts are installed for Welcome, Settings, Store, Command Center, Watchtower, and Files. Store, Watchtower, and Welcome are also pinned to Plank.
-- **Darth Store:** Flatpak is included in the image. Official repository installs remain available; Flathub remains opt-in from the Store so network downloads happen only after the user chooses.
+- **Darth Store:** a dedicated built-in Darth Apps section launches the first-party Settings, Welcome, Command Center, Watchtower, AI Manager, Notes, and Driver Manager tools. Flatpak is included in the image; Flathub remains opt-in so network downloads happen only after the user chooses.
 - **Audio baseline:** include the complete PipeWire audio support package, ALSA utilities, and SOF firmware; start PipeWire sockets and WirePlumber at XFCE login.
 
 ## Safety and scope
