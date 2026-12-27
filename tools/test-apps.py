@@ -608,6 +608,24 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertIn("Cancelled", result.stdout + result.stderr)
         self.assertFalse(destination.exists())
 
+    def test_security_toolkit_installer_uses_official_repository_package_set(self):
+        if os.geteuid() != 0:
+            self.skipTest("Fake-pacman installer test requires the isolated CI root user.")
+        marker = self.root / "pacman-args.txt"
+        fake_command(self.bin, "pacman",
+                     'printf "%s\\n" "$@" > "$DARTH_PACMAN_ARGS"')
+        result = run(["bash", ROOT / "scripts/install-security-tools.sh"],
+                     input_text="y\n",
+                     env={**self.env, "DARTH_PACMAN_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[:3], ["-Syu", "--needed", "--"])
+        for package in ("arp-scan", "ssh-audit", "checksec", "gitleaks",
+                        "bandit", "wavemon", "testssl.sh"):
+            self.assertIn(package, args[3:])
+        for unsupported in ("bind", "netdiscover", "ffuf", "dirb", "dnsrecon"):
+            self.assertNotIn(unsupported, args[3:])
+
     def test_scope_scan_rejects_timeout_over_ten_minutes(self):
         result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
         self.assertNotEqual(result.returncode, 0)
