@@ -564,6 +564,50 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
         self.assertTrue(benign.exists(), "Scanner must leave benign files untouched.")
 
+    def test_recovery_rejects_archives_with_too_many_entries(self):
+        archive = self.root / "too-many-entries.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            for index in range(10001):
+                info = tarfile.TarInfo(f"entry-{index}")
+                info.size = 0
+                tf.addfile(info)
+        destination = self.root / "limited-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("10,000-entry", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_rejects_archives_over_expanded_size_limit(self):
+        import gzip
+        archive = self.root / "oversized.tar.gz"
+        member = tarfile.TarInfo("oversized.bin")
+        member.size = 2 * 1024 * 1024 * 1024 + 1
+        with gzip.open(archive, "wb") as stream:
+            stream.write(member.tobuf())
+            stream.write(bytes(1024))
+        destination = self.root / "oversized-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("2 GiB expanded", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_noninteractive_restore_cancels_cleanly(self):
+        import io
+        archive = self.root / "noninteractive.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            info = tarfile.TarInfo("safe.txt")
+            payload = b"safe"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "noninteractive-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cancelled", result.stdout + result.stderr)
+        self.assertFalse(destination.exists())
+
     def test_scope_scan_rejects_timeout_over_ten_minutes(self):
         result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
         self.assertNotEqual(result.returncode, 0)
