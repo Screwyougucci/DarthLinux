@@ -189,11 +189,11 @@ if "permission denied" not in control or "unknown (administrator permission requ
     sys.exit("Control Center firewall permission handling regression.")
 
 security_installer = (ROOT / "scripts/install-security-tools.sh").read_text(encoding="utf-8")
-for token in ("set -Eeuo pipefail", "pacman -Syu --needed", "ffuf", "mitmproxy", "testssl.sh", "read -r -p", "explicit written permission"):
+for token in ("set -Eeuo pipefail", "pacman -Syu --needed", "arp-scan", "mitmproxy", "testssl.sh", "ssh-audit", "gitleaks", "bandit", "read -r -p", "explicit written permission"):
     if token not in security_installer:
         sys.exit(f"Security toolkit installer regression: missing {token}")
 security_docs = (ROOT / "docs/SECURITY-TOOLKIT.md").read_text(encoding="utf-8")
-for token in ("arp-scan", "ffuf", "mitmproxy", "testssl.sh", "written permission", "does not launch scans"):
+for token in ("arp-scan", "ssh-audit", "checksec", "gitleaks", "bandit", "mitmproxy", "testssl.sh", "written permission", "does not launch scans"):
     if token not in security_docs:
         sys.exit(f"Security toolkit documentation regression: missing {token}")
 for css_path in (PROFILE / "etc/skel/.config/gtk-3.0/gtk.css", PROFILE / "etc/skel/.config/gtk-4.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-3.0/gtk.css", ROOT / "profiles/darth/airootfs/usr/share/themes/Darth-Command/gtk-4.0/gtk.css"):
