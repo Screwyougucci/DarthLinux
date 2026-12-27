@@ -8,8 +8,27 @@ fi
 ISO="$1"
 QEMU="$(command -v qemu-system-x86_64 || true)"
 [[ -n "$QEMU" ]] || { echo "qemu-system-x86_64 is required." >&2; exit 1; }
-OVMF="$(find /usr/share/OVMF /usr/share/ovmf -type f -iname 'OVMF_CODE*.fd' -print -quit 2>/dev/null || true)"
-[[ -n "$OVMF" ]] || { echo "OVMF_CODE firmware was not found; install the ovmf package." >&2; exit 1; }
+
+# Prefer a matching non-Secure-Boot OVMF code/variable pair. The secure-boot
+# firmware image is not interchangeable with the normal OVMF image here.
+OVMF_CODE=""
+OVMF_VARS_TEMPLATE=""
+for dir in /usr/share/OVMF /usr/share/ovmf; do
+  for suffix in "_4M" ""; do
+    code="$dir/OVMF_CODE${suffix}.fd"
+    vars="$dir/OVMF_VARS${suffix}.fd"
+    if [[ -f "$code" && -f "$vars" ]]; then
+      OVMF_CODE="$code"
+      OVMF_VARS_TEMPLATE="$vars"
+      break 2
+    fi
+  done
+done
+if [[ -z "$OVMF_CODE" ]]; then
+  echo "A matching non-Secure-Boot OVMF_CODE/OVMF_VARS pair was not found." >&2
+  find /usr/share/OVMF /usr/share/ovmf -maxdepth 1 -type f -iname 'OVMF*.fd' -print 2>/dev/null || true
+  exit 1
+fi
 
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
@@ -27,8 +46,12 @@ boot_mode() {
     "$QEMU" -m 4096 -smp 2 -display none -serial "file:$serial_log" -monitor none \
       -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine pc,accel=tcg >"$qemu_log" 2>&1 &
   else
+    local vars_file="$TMP/uefi-vars.fd"
+    cp "$OVMF_VARS_TEMPLATE" "$vars_file"
     "$QEMU" -m 4096 -smp 2 -display none -serial "file:$serial_log" -monitor none \
-      -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine q35,accel=tcg -bios "$OVMF" >"$qemu_log" 2>&1 &
+      -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine q35,accel=tcg \
+      -drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE" \
+      -drive "if=pflash,format=raw,unit=1,file=$vars_file" >"$qemu_log" 2>&1 &
   fi
   pid=$!
 
