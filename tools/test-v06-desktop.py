@@ -70,9 +70,39 @@ require("SKEL_DIR/Desktop" in build, "ISO build does not create visible desktop 
 require("darth-store.desktop" in build, "ISO build does not add the Store desktop shortcut")
 require("etc/os-release" in installer, "Installer does not install the DarthLinux identity")
 
+
+live_setup = ROOT / "tools/darth-live-user-setup"
+try:
+    live_text = live_setup.read_text(encoding="utf-8")
+    require("useradd" in live_text and "darth" in live_text,
+            "Live account setup does not create the dedicated darth user")
+    require("visudo -cf" in live_text, "Live sudoers configuration is not syntax-checked")
+    require("root" not in live_text.replace("root", ""), "Unexpected root-account configuration")
+except OSError as exc:
+    failures.append(f"Live account setup is missing: {exc}")
+
+live_unit = PROFILE / "etc/systemd/system/darth-live-user.service"
+require(live_unit.is_file(), "Live-user setup systemd service is missing")
+if live_unit.is_file():
+    unit_text = live_unit.read_text(encoding="utf-8")
+    require("Before=lightdm.service" in unit_text and "ExecStart=/usr/local/bin/darth-live-user-setup" in unit_text,
+            "Live-user setup is not ordered before LightDM")
+
+lightdm = PROFILE / "etc/lightdm/lightdm.conf"
+require(lightdm.is_file(), "Darth LightDM seat configuration is missing")
+if lightdm.is_file():
+    lightdm_text = lightdm.read_text(encoding="utf-8")
+    require("autologin-user=darth" in lightdm_text and "autologin-session=xfce" in lightdm_text,
+            "LightDM does not autologin the unprivileged live user")
+    require("autologin-user=root" not in lightdm_text,
+            "LightDM must never autologin root")
+
+require("darth-live-user.service" in build and "darth-live-user-setup" in build,
+        "ISO build does not install and enable live-user setup")
+
 store_source = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
-for token in ("DARTH APPS", "Darth Settings", "Darth Store", "Darth Command Center",
-              "Darth Watchtower", "Darth AI Manager", "Darth Notes"):
+for token in ("DARTH APPS", "Darth Command Deck", "Darth Settings", "Darth Store", "Darth Command Center",
+              "Darth Watchtower", "Darth AI Manager", "Darth Notes", "Darth Sentinel", "Darth Red Lab", "Darth Recovery"):
     require(token in store_source, f"Darth Store is missing its built-in app entry: {token}")
 
 welcome_desktop = (ROOT / "packaging/darth-welcome.desktop").read_text(encoding="utf-8")
@@ -101,4 +131,4 @@ if failures:
     for failure in failures:
         print("FAIL:", failure)
     sys.exit(1)
-print("PASS: Darth Linux 0.6 identity, Command Deck, first-login Welcome, Store shortcuts, PipeWire and artwork.")
+print("PASS: Darth Linux 0.6 identity, Command Deck, live-user autologin, complete first-party app catalog, PipeWire and artwork.")
