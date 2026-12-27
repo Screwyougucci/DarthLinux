@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Darth Welcome
+Comment=Open the Darth Linux first-login command deck
+Exec=darth-welcome --first-run
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
