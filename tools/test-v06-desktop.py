@@ -105,10 +105,11 @@ require("No root login or account creation is required" in shell.read_text(encod
 
 
 session_script = ROOT / "tools/darth-session"
-try:
-    ast.parse(session_script.read_text(encoding="utf-8"), filename=str(session_script))
-except (OSError, SyntaxError) as exc:
-    failures.append(f"Darth session launcher is invalid: {exc}")
+require(session_script.is_file(), "Darth session launcher is missing")
+if session_script.is_file():
+    session_text = session_script.read_text(encoding="utf-8")
+    require("exec darth-shell" in session_text and "xfwm4" in session_text,
+            "Darth session does not start its own shell with a window manager")
 session_entry = ROOT / "packaging/darth.desktop"
 require(session_entry.is_file() and "Exec=/usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
         "Darth desktop session entry is missing or incorrect")
