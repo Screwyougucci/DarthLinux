@@ -16,7 +16,10 @@ printf 'DARTH LINUX %s  //  SYSTEM INSTALLER\n' "$VERSION"
 printf 'The installer engine is Archinstall; Darth Linux keeps Arch underneath.\n\n'
 printf 'Review the target disk, partition layout, bootloader and encryption settings carefully.\n'
 printf 'Selecting a disk can erase its data. Back up anything important first.\n\n'
-read -r -p 'Press Enter to launch the installer, or Ctrl+C to cancel... '
+if ! read -r -p "Press Enter to launch the installer, or Ctrl+C to cancel... "; then
+  echo "Installer launch cancelled."
+  exit 130
+fi
 if [[ $EUID -eq 0 ]]; then
   archinstall
 else
@@ -30,7 +33,7 @@ if [[ $status -eq 0 ]]; then
   printf '  sudo pacman -Syu --needed git\ngit clone https://github.com/Screwyougucci/DarthLinux.git\n'
   printf '  cd DarthLinux\n'
   printf '  sudo bash scripts/install-custom-tools.sh\n\n'
-  printf 'This installs the Darth 0.5 desktop, applications, firewall defaults and Update Center.\n'
+  printf 'This installs the Darth 0.6 desktop, applications, firewall defaults and Update Center.\n'
 fi
 read -r -p 'Press Enter to close this window... ' _
 exit "$status"
