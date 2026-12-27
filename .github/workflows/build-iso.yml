@@ -66,7 +66,7 @@ jobs:
               python tools/test-security-regressions.py
               bash scripts/validate-package-names.sh
               python tools/test-clamav-integration.py
-              python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py
+              python -m py_compile tools/check-desktop-config.py tools/check-store-catalog.py scripts/copy-missing-tree.py
               for f in packaging/*.desktop; do desktop-file-validate "$f"; done
               python tools/darth-hwcheck --self-test
               python tools/check-store-catalog.py
