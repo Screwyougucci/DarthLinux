@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Darth Shell: persistent first-party desktop command surface."""
 import subprocess
+from pathlib import Path
+import shutil
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gio, Gdk
@@ -36,14 +38,20 @@ button:hover { background: #491b29; border-color: #f04461; }
 .primary { background: #a71936; border-color: #f04461; }
 """
 
-def launch(command):
+def launch(command, parent=None):
+    if not shutil.which(command):
+        dialog = Gtk.AlertDialog()
+        dialog.set_message("Darth app is not installed")
+        dialog.set_detail(f"The command '{command}' is missing from this system.")
+        dialog.show(parent)
+        return
     try:
         subprocess.Popen([command], start_new_session=True)
     except OSError as exc:
         dialog = Gtk.AlertDialog()
         dialog.set_message("Darth app could not be opened")
         dialog.set_detail(str(exc))
-        dialog.show(None)
+        dialog.show(parent)
 
 class DarthShell(Gtk.Application):
     def __init__(self):
@@ -81,10 +89,10 @@ class DarthShell(Gtk.Application):
         top.append(spacer)
         settings = Gtk.Button(label="SYSTEM SETTINGS")
         settings.add_css_class("primary")
-        settings.connect("clicked", lambda *_: launch("darth-settings"))
+        settings.connect("clicked", lambda *_: launch("darth-settings", win))
         top.append(settings)
         power = Gtk.Button(label="POWER")
-        power.connect("clicked", lambda *_: launch("xfce4-session-logout"))
+        power.connect("clicked", lambda *_: launch("xfce4-session-logout", win))
         top.append(power)
 
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
@@ -96,6 +104,11 @@ class DarthShell(Gtk.Application):
         body.append(self.label(
             "Your apps, controls and system tools live here. No searching through generic desktop menus.",
             "sub"))
+        if Path("/run/archiso").exists():
+            session_note = "LIVE SESSION  /  Signed in as DARTH. No root login or account creation is required."
+        else:
+            session_note = "INSTALLED SYSTEM  /  Your Darth Linux desktop and apps are ready."
+        body.append(self.label(session_note, "sub"))
 
         body.append(self.label("FIRST-PARTY DARTH APPS", "section"))
         grid = Gtk.Grid(column_spacing=12, row_spacing=12)
@@ -109,7 +122,7 @@ class DarthShell(Gtk.Application):
             desc.set_wrap(True)
             tile.append(desc)
             button = Gtk.Button(label="LAUNCH")
-            button.connect("clicked", lambda _b, cmd=command: launch(cmd))
+            button.connect("clicked", lambda _b, cmd=command: launch(cmd, win))
             tile.append(button)
             grid.attach(tile, i % 4, i // 4, 1, 1)
 
@@ -120,7 +133,7 @@ class DarthShell(Gtk.Application):
         filler = Gtk.Box(); filler.set_hexpand(True); bottom.append(filler)
         store = Gtk.Button(label="OPEN DARTH STORE")
         store.add_css_class("primary")
-        store.connect("clicked", lambda *_: launch("darth-store"))
+        store.connect("clicked", lambda *_: launch("darth-store", win))
         bottom.append(store)
         win.present()
 
