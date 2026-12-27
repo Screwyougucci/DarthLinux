@@ -4,3 +4,4 @@ Comment=The Darth Linux desktop session
 Exec=/usr/local/bin/darth-session
 TryExec=/usr/local/bin/darth-session
 Type=Application
+Icon=darth-linux
