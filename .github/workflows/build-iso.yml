@@ -73,7 +73,7 @@ jobs:
               python tools/check-desktop-config.py
               python tools/test-v06-desktop.py
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
-              bash -n build.sh scripts/install-custom-tools.sh scripts/install-helpers.sh scripts/install-security-tools.sh scripts/validate-package-names.sh tools/darth-session tools/darth-live-user-setup
+              bash -n build.sh scripts/install-custom-tools.sh scripts/install-helpers.sh scripts/install-security-tools.sh scripts/validate-package-names.sh tools/darth-session tools/darth-live-user-setup tools/test-iso-boot.sh
             '
 
   build-iso:
