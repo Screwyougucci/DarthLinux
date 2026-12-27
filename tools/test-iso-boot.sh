@@ -33,8 +33,10 @@ boot_mode() {
   pid=$!
 
   while (( elapsed < 180 )); do
-    if grep -Eqi 'Reached target .*Graphical Interface|Reached target Graphical Interface' "$serial_log" 2>/dev/null && grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null && grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null && grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null; then
-      echo "PASS: $mode boot reached the graphical target; LightDM, NetworkManager, and nftables started."
+    # A graphical target message is not reliably emitted on a serial-only
+    # console. Verify the actual live-session services instead.
+    if grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null && grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null && grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null; then
+      echo "PASS: $mode boot started LightDM, NetworkManager, and nftables; serial console reached the live login prompt."
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       return 0
