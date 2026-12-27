@@ -58,11 +58,11 @@ fi
 BIN_DIR="$TMP_PROFILE/airootfs/usr/local/bin"
 APP_DIR="$TMP_PROFILE/airootfs/usr/share/applications"
 mkdir -p "$BIN_DIR" "$APP_DIR"
-for tool in darth-audit darth-scope-scan darth-center darth-av-scan darth-control-center darth-proxy darth-ai-manager darth-settings darth-watchtower darth-driver-manager darth-hwcheck darth-store darth-guardian darth-sentinel darth-recovery darth-privacy darth-lockdown darth-redlab darth-notes darth-installer darth-terminal darth-files darth-installer-session; do
+for tool in darth-audit darth-scope-scan darth-center darth-av-scan darth-control-center darth-proxy darth-ai-manager darth-settings darth-watchtower darth-driver-manager darth-hwcheck darth-store darth-guardian darth-sentinel darth-recovery darth-privacy darth-lockdown darth-redlab darth-notes darth-installer darth-terminal darth-files darth-installer-session darth-welcome; do
   [[ -f "$ROOT_DIR/tools/$tool" ]] || die "Missing custom tool: $tool"
   install -Dm755 "$ROOT_DIR/tools/$tool" "$BIN_DIR/$tool"
 done
-for desktop in darth-control-center.desktop darth-ai-manager.desktop darth-settings.desktop darth-watchtower.desktop darth-driver-manager.desktop darth-store.desktop darth-notes.desktop darth-installer.desktop darth-terminal.desktop darth-files.desktop; do
+for desktop in darth-control-center.desktop darth-ai-manager.desktop darth-settings.desktop darth-watchtower.desktop darth-driver-manager.desktop darth-store.desktop darth-notes.desktop darth-installer.desktop darth-terminal.desktop darth-files.desktop darth-welcome.desktop; do
   [[ -f "$ROOT_DIR/packaging/$desktop" ]] || die "Missing desktop entry: $desktop"
   install -Dm644 "$ROOT_DIR/packaging/$desktop" "$APP_DIR/$desktop"
 done
@@ -105,8 +105,15 @@ mkdir -p "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants"
 ln -sf /usr/lib/systemd/system/graphical.target "$TMP_PROFILE/airootfs/etc/systemd/system/default.target"
 ln -sf /usr/lib/systemd/system/lightdm.service "$TMP_PROFILE/airootfs/etc/systemd/system/display-manager.service"
 ln -sf /usr/lib/systemd/system/lightdm.service "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants/lightdm.service"
-# Copy the project desktop defaults into the live user's skeleton.
-mkdir -p "$TMP_PROFILE/airootfs/etc/skel/Desktop"
+# Copy project desktop defaults and visible first-login launchers into the live user's skeleton.
+SKEL_DIR="$TMP_PROFILE/airootfs/etc/skel"
+mkdir -p "$SKEL_DIR/Desktop"
+for desktop in darth-welcome.desktop darth-control-center.desktop darth-settings.desktop darth-store.desktop darth-watchtower.desktop darth-files.desktop; do
+  install -Dm755 "$APP_DIR/$desktop" "$SKEL_DIR/Desktop/$desktop"
+done
+# Keep the original Sith-inspired mask available to the welcome screen.
+install -Dm644 "$ROOT_DIR/profiles/darth/airootfs/usr/share/darth-linux/darth-mask.svg" \
+  "$TMP_PROFILE/airootfs/usr/share/darth-linux/darth-mask.svg"
 printf "Darth Linux %s\n" "$VERSION" > "$TMP_PROFILE/airootfs/etc/darth-linux-release"
 printf "Darth Linux %s // Live System\nAuthorized local use only.\n\n" "$VERSION" > "$TMP_PROFILE/airootfs/etc/issue"
 find "$TMP_PROFILE/airootfs/etc/skel" -type f -name '*.desktop' -exec chmod 755 {} +
