@@ -11,7 +11,7 @@ The installer asks for confirmation, updates the system as a complete Arch upgra
 - nmap: host discovery and service inventory for explicitly authorized targets.
 - arp-scan: local-link device discovery on networks you administer. `netdiscover` is not included in the official-repository installer.
 - tcpdump, wireshark-cli (`tshark`): packet capture and protocol troubleshooting. The CLI package does not provide the full Wireshark GUI.
-- bind tools, whois, mtr, iperf3, traceroute: DNS, registration, route, and performance diagnostics.
+- whois, mtr, iperf3, traceroute: registration, route, and performance diagnostics. No standalone DNS server or DNS utility package is installed by the optional toolkit.
 - openbsd-netcat: basic TCP/UDP connectivity troubleshooting.
 
 ## Web application assessment
