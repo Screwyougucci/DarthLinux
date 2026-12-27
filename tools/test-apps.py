@@ -563,6 +563,20 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
         self.assertTrue(benign.exists(), "Scanner must leave benign files untouched.")
 
+    def test_scope_scan_rejects_timeout_over_ten_minutes(self):
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("between 1 and 600", result.stderr + result.stdout)
+
+    def test_installer_session_cancels_on_eof_before_launch(self):
+        marker = self.root / "archinstall-called"
+        fake_command(self.bin, "archinstall", 'touch "$DARTH_ARCHINSTALL_MARKER"')
+        result = run([TOOLS / "darth-installer-session"], input_text="",
+                     env={**self.env, "DARTH_ARCHINSTALL_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertFalse(marker.exists(), "EOF at confirmation must not launch archinstall.")
+        self.assertIn("cancelled", result.stdout.lower())
+
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
