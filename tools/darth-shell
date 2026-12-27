@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Darth Shell: persistent first-party desktop command surface."""
+import subprocess
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk, Gio, Gdk
+
+APPS = [
+    ("DARTH STORE", "Install apps, games and utilities", "darth-store"),
+    ("DARTH SETTINGS", "Control display, sound, network and updates", "darth-settings"),
+    ("COMMAND CENTER", "Inspect hardware and system status", "darth-control-center"),
+    ("WATCHTOWER", "Security status and system checks", "darth-watchtower"),
+    ("SENTINEL", "Malware scanning and protection tools", "darth-sentinel"),
+    ("RED LAB", "Authorized security testing toolkit", "darth-redlab"),
+    ("DRIVER MANAGER", "Inspect supported hardware and drivers", "darth-driver-manager"),
+    ("AI MANAGER", "Manage local AI models", "darth-ai-manager"),
+    ("NOTES", "Local notes and workspace", "darth-notes"),
+    ("FILES", "Browse your files", "darth-files"),
+    ("TERMINAL", "Open the Darth terminal", "darth-terminal"),
+    ("RECOVERY", "Backup and recovery tools", "darth-recovery"),
+]
+
+CSS = b"""
+window { background: #080a0f; color: #f2f4f8; }
+.top { background: #111720; border-bottom: 1px solid #343b48; padding: 16px 24px; }
+.brand { color: #ff405b; font-size: 14px; font-weight: 900; letter-spacing: 4px; }
+.heading { color: #fff; font-size: 34px; font-weight: 900; letter-spacing: 2px; }
+.sub { color: #a8b1bf; font-size: 13px; }
+.section { color: #ff536b; font-size: 12px; font-weight: 900; letter-spacing: 3px; }
+.tile { background: #121923; border: 1px solid #303b4b; border-radius: 12px; padding: 14px; }
+.tile:hover { background: #21151d; border-color: #e63855; }
+.tile-title { color: #fff; font-size: 14px; font-weight: 800; }
+.tile-desc { color: #9ba8b9; font-size: 11px; }
+button { background: #202a38; color: #fff; border: 1px solid #3c4859; border-radius: 9px; padding: 10px 14px; }
+button:hover { background: #491b29; border-color: #f04461; }
+.primary { background: #a71936; border-color: #f04461; }
+"""
+
+def launch(command):
+    try:
+        subprocess.Popen([command], start_new_session=True)
+    except OSError as exc:
+        dialog = Gtk.AlertDialog()
+        dialog.set_message("Darth app could not be opened")
+        dialog.set_detail(str(exc))
+        dialog.show(None)
+
+class DarthShell(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.darthlinux.Shell",
+                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        win = Gtk.ApplicationWindow(application=self)
+        win.set_title("Darth Linux // Command")
+        win.set_default_size(1180, 760)
+        win.set_icon_name("darth-linux")
+        win.maximize()
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        win.set_child(outer)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        top.add_css_class("top")
+        outer.append(top)
+        mark = Gtk.Image.new_from_file("/usr/share/darth-linux/darth-mask.svg")
+        mark.set_pixel_size(56)
+        top.append(mark)
+        identity = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        identity.append(self.label("DARTH LINUX", "brand"))
+        identity.append(self.label("COMMAND EDITION  //  YOUR SYSTEM. YOUR COMMAND.", "sub"))
+        top.append(identity)
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        top.append(spacer)
+        settings = Gtk.Button(label="SYSTEM SETTINGS")
+        settings.add_css_class("primary")
+        settings.connect("clicked", lambda *_: launch("darth-settings"))
+        top.append(settings)
+        power = Gtk.Button(label="POWER")
+        power.connect("clicked", lambda *_: launch("xfce4-session-logout"))
+        top.append(power)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        body.set_margin_top(28); body.set_margin_bottom(24)
+        body.set_margin_start(34); body.set_margin_end(34)
+        outer.append(body)
+        body.append(self.label("WELCOME BACK, COMMANDER", "section"))
+        body.append(self.label("YOUR COMMAND DECK", "heading"))
+        body.append(self.label(
+            "Your apps, controls and system tools live here. No searching through generic desktop menus.",
+            "sub"))
+
+        body.append(self.label("FIRST-PARTY DARTH APPS", "section"))
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12)
+        grid.set_column_homogeneous(True)
+        body.append(grid)
+        for i, (name, description, command) in enumerate(APPS):
+            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tile.add_css_class("tile")
+            tile.append(self.label(name, "tile-title"))
+            desc = self.label(description, "tile-desc")
+            desc.set_wrap(True)
+            tile.append(desc)
+            button = Gtk.Button(label="LAUNCH")
+            button.connect("clicked", lambda _b, cmd=command: launch(cmd))
+            tile.append(button)
+            grid.attach(tile, i % 4, i // 4, 1, 1)
+
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        bottom.set_margin_top(8)
+        body.append(bottom)
+        bottom.append(self.label("DARTH LINUX 0.6  •  LIVE DESKTOP", "sub"))
+        filler = Gtk.Box(); filler.set_hexpand(True); bottom.append(filler)
+        store = Gtk.Button(label="OPEN DARTH STORE")
+        store.add_css_class("primary")
+        store.connect("clicked", lambda *_: launch("darth-store"))
+        bottom.append(store)
+        win.present()
+
+    @staticmethod
+    def label(text, css):
+        label = Gtk.Label(label=text)
+        label.set_xalign(0)
+        label.add_css_class(css)
+        return label
+
+if __name__ == "__main__":
+    DarthShell().run(None)
