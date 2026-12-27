@@ -6,7 +6,9 @@ Darth Linux separates the lightweight base image from optional specialist tools.
 
 The installer asks for confirmation, updates the system as a complete Arch upgrade, and installs the optional packages. It does not launch scans or change wireless/network settings.
 
-The optional installer uses only package names resolved from the official Arch repositories. It deliberately omits unsupported or third-party-only package names; the full Wireshark GUI, DNSRecon, ffuf, dirb and netdiscover are not installed by this helper.\n\n## Reconnaissance and network diagnostics
+The optional installer uses only package names resolved from the official Arch repositories. It deliberately omits unsupported or third-party-only package names; the full Wireshark GUI, DNSRecon, ffuf, dirb and netdiscover are not installed by this helper.
+
+## Reconnaissance and network diagnostics
 
 - nmap: host discovery and service inventory for explicitly authorized targets.
 - arp-scan: local-link device discovery on networks you administer.
@@ -36,7 +38,12 @@ Use conservative request rates. Do not run fuzzers against public services witho
 ## Forensics and defensive checks
 
 - testdisk, sleuthkit, foremost, yara: file recovery, evidence inspection, carving, and rule-based file analysis.
-- clamav: on-demand malware scanning; lynis and rkhunter: system hardening review and heuristic rootkit checks.\n- ssh-audit: SSH server/client cryptographic configuration review.\n- checksec: inspect ELF and kernel hardening properties.\n- gitleaks: detect accidentally committed secrets in Git repositories.\n- bandit: static security linting for Python source.\n- wavemon: lightweight wireless link/status monitor.
+- clamav: on-demand malware scanning; lynis and rkhunter: system hardening review and heuristic rootkit checks.
+- ssh-audit: SSH server/client cryptographic configuration review.
+- checksec: inspect ELF and kernel hardening properties.
+- gitleaks: detect accidentally committed secrets in Git repositories.
+- bandit: static security linting for Python source.
+- wavemon: lightweight wireless link/status monitor.
 
 ## Original Darth utilities
 
