@@ -52,6 +52,11 @@ require("SKEL_DIR/Desktop" in build, "ISO build does not create visible desktop 
 require("darth-store.desktop" in build, "ISO build does not add the Store desktop shortcut")
 require("etc/os-release" in installer, "Installer does not install the DarthLinux identity")
 
+store_source = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
+for token in ("DARTH APPS", "Darth Settings", "Darth Store", "Darth Command Center",
+              "Darth Watchtower", "Darth AI Manager", "Darth Notes"):
+    require(token in store_source, f"Darth Store is missing its built-in app entry: {token}")
+
 welcome_desktop = (ROOT / "packaging/darth-welcome.desktop").read_text(encoding="utf-8")
 require("Exec=darth-welcome" in welcome_desktop, "Welcome desktop entry has the wrong command")
 autostart = PROFILE / "etc/skel/.config/autostart/darth-welcome.desktop"
