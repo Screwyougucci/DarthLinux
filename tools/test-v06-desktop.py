@@ -77,7 +77,6 @@ try:
     require("useradd" in live_text and "darth" in live_text,
             "Live account setup does not create the dedicated darth user")
     require("visudo -cf" in live_text, "Live sudoers configuration is not syntax-checked")
-    require("root" not in live_text.replace("root", ""), "Unexpected root-account configuration")
 except OSError as exc:
     failures.append(f"Live account setup is missing: {exc}")
 
@@ -101,6 +100,23 @@ require("darth-live-user.service" in build and "darth-live-user-setup" in build,
         "ISO build does not install and enable live-user setup")
 
 store_source = (ROOT / "tools/darth-store").read_text(encoding="utf-8")
+
+# Every first-party Store listing must map to a real script and be installed by the ISO.
+store_tree = ast.parse(store_source, filename="tools/darth-store")
+store_commands = None
+for node in store_tree.body:
+    if isinstance(node, ast.Assign) and any(
+        isinstance(target, ast.Name) and target.id == "DARTH_APPS" for target in node.targets
+    ):
+        store_commands = [entry[1] for entry in ast.literal_eval(node.value)]
+        break
+require(store_commands is not None, "Darth Store has no parseable first-party app catalog")
+if store_commands is not None:
+    for command in store_commands:
+        require((ROOT / "tools" / command).is_file(),
+                f"Darth Store advertises a missing first-party app: {command}")
+        require(command in build, f"ISO build does not install Store app: {command}")
+
 for token in ("DARTH APPS", "Darth Command Deck", "Darth Settings", "Darth Store", "Darth Command Center",
               "Darth Watchtower", "Darth AI Manager", "Darth Notes", "Darth Sentinel", "Darth Red Lab", "Darth Recovery"):
     require(token in store_source, f"Darth Store is missing its built-in app entry: {token}")
