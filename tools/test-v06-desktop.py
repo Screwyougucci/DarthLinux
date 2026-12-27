@@ -50,7 +50,7 @@ for name, source in (("build.sh", build), ("installer", installer)):
     require("darth-welcome.desktop" in source, f"{name} does not install the Welcome launcher")
 require("SKEL_DIR/Desktop" in build, "ISO build does not create visible desktop shortcuts")
 require("darth-store.desktop" in build, "ISO build does not add the Store desktop shortcut")
-require("darthlinux" in installer.lower(), "Installer does not install the DarthLinux identity")
+require("etc/os-release" in installer, "Installer does not install the DarthLinux identity")
 
 welcome_desktop = (ROOT / "packaging/darth-welcome.desktop").read_text(encoding="utf-8")
 require("Exec=darth-welcome" in welcome_desktop, "Welcome desktop entry has the wrong command")
