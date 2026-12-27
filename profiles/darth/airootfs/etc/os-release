@@ -1,0 +1,11 @@
+NAME="DarthLinux"
+PRETTY_NAME="DarthLinux 0.6 Command Edition"
+ID=darthlinux
+ID_LIKE=arch
+BUILD_ID=0.6
+ANSI_COLOR="1;31"
+LOGO=darth-linux
+HOME_URL="https://github.com/Screwyougucci/DarthLinux"
+DOCUMENTATION_URL="https://github.com/Screwyougucci/DarthLinux"
+SUPPORT_URL="https://github.com/Screwyougucci/DarthLinux/issues"
+BUG_REPORT_URL="https://github.com/Screwyougucci/DarthLinux/issues"
