@@ -69,11 +69,14 @@ boot_mode() {
   pid=$!
 
   while (( elapsed < 180 )); do
-    if grep -Eqi 'Reached target .*Graphical Interface|Reached target Graphical Interface' "$serial_log" 2>/dev/null &&
-       grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null &&
+    # The VM is intentionally headless (-display none), so systemd may not
+    # report the graphical target even when LightDM starts successfully.
+    # Verify the live login prompt and the critical services instead.
+    if grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null &&
        grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null &&
-       grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null; then
-      echo "PASS: $mode boot reached the graphical target; LightDM, NetworkManager, and nftables started."
+       grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null &&
+       grep -Eqi 'darth-linux login:' "$serial_log" 2>/dev/null; then
+      echo "PASS: $mode boot reached the live login prompt; LightDM, NetworkManager, and nftables started."
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       return 0
