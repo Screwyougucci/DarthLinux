@@ -12,7 +12,7 @@ mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' "$ROOT/profiles/darth/pack
 echo "Installing the Darth Linux $VERSION package set. This may download several gigabytes."
 read -r -p "Continue with the full system package installation and upgrade? [y/N] " answer
 case "$answer" in y|Y|yes|YES) ;; *) echo "Darth setup cancelled."; exit 0 ;; esac
-pacman -Syu --needed --noconfirm -- "${packages[@]}"
+pacman -Syu --needed -- "${packages[@]}"
 
 tools=(
   darth-audit darth-scope-scan darth-center darth-av-scan
