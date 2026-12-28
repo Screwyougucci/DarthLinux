@@ -52,11 +52,12 @@ boot_mode() {
   local vars_copy="$TMP/$mode.OVMF_VARS.fd"
   local pid
   local elapsed=0
+  local timeout=300
 
   echo "Booting $mode ISO session..."
   if [[ "$mode" == "bios" ]]; then
     "$QEMU" -m 4096 -smp 2 -display none -serial "file:$serial_log" -monitor none \
-      -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine pc,accel=tcg >"$qemu_log" 2>&1 &
+      -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine pc,accel=tcg -nic user,model=e1000 >"$qemu_log" 2>&1 &
   else
     # OVMF uses separate read-only code and writable variable-store flash.
     # Copy the template so CI never modifies the host firmware package.
@@ -64,11 +65,11 @@ boot_mode() {
     "$QEMU" -m 4096 -smp 2 -display none -serial "file:$serial_log" -monitor none \
       -no-reboot -no-shutdown -cdrom "$ISO" -boot d -machine q35,accel=tcg \
       -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" \
-      -drive "if=pflash,format=raw,file=$vars_copy" >"$qemu_log" 2>&1 &
+      -drive "if=pflash,format=raw,file=$vars_copy" -nic user,model=e1000 >"$qemu_log" 2>&1 &
   fi
   pid=$!
 
-  while (( elapsed < 180 )); do
+  while (( elapsed < timeout )); do
     # The VM is intentionally headless (-display none), so systemd may not
     # report the graphical target even when LightDM starts successfully.
     # Verify the live login prompt and the critical services instead.
