@@ -1,4 +1,5 @@
 name: Validate Darth Linux and build ISO on demand
+# A push to main runs the full validation, live-boot tests, and ISO artifact upload.
 
 on:
   workflow_dispatch:
