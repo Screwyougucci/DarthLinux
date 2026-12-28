@@ -20,7 +20,7 @@ The installer asks for confirmation, updates the system as a complete Arch upgra
 - sqlmap: SQL-injection validation in a deliberately vulnerable lab or an application you are authorized to test.
 - gobuster: content discovery against an approved test target. `ffuf` and `dirb` are not included in the official-repository installer.
 - mitmproxy: inspect application traffic when you control the client and have permission to inspect the traffic.
-- testssl.sh: review TLS configuration and supported protocol/cipher posture.
+- testssl.sh: review TLS configuration and supported protocol/cipher posture. Arch currently lists `bind-tools` as a dependency of this package (provided through the `bind` packaging source), so installing it may add DNS command-line utilities even though the toolkit does not explicitly select a DNS server package.
 - DNSRecon is not included in the official-repository installer; use an independently reviewed package source if needed.
 
 Use conservative request rates. Do not run fuzzers against public services without written authorization; high request volumes can disrupt availability.
