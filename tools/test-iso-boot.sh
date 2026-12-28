@@ -72,10 +72,17 @@ boot_mode() {
     # The VM is intentionally headless (-display none), so systemd may not
     # report the graphical target even when LightDM starts successfully.
     # Verify the live login prompt and the critical services instead.
-    if grep -Eqi 'Started .*Light Display Manager' "$serial_log" 2>/dev/null &&
-       grep -Eqi 'Started .*Network Manager' "$serial_log" 2>/dev/null &&
-       grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$serial_log" 2>/dev/null &&
-       grep -Eqi 'darth-linux login:' "$serial_log" 2>/dev/null; then
+    # systemd's ANSI color/control sequences can split service names in
+    # the raw serial capture. Normalize the log before matching so the
+    # headless test checks actual boot messages rather than terminal styling.
+    local clean_serial_log="$TMP/$mode.serial.clean.log"
+    if [[ -f "$serial_log" ]]; then
+      sed -E 's/\x1B\[[0-9;?]*[ -/]*[@-~]//g; s/\r//g' "$serial_log" > "$clean_serial_log"
+    fi
+    if grep -Eqi 'Started .*Light Display Manager' "$clean_serial_log" 2>/dev/null &&
+       grep -Eqi 'Started .*Network Manager' "$clean_serial_log" 2>/dev/null &&
+       grep -Eqi '(Started|Finished).* (Netfilter Tables|nftables)' "$clean_serial_log" 2>/dev/null &&
+       grep -Eqi 'darth-linux login:' "$clean_serial_log" 2>/dev/null; then
       echo "PASS: $mode boot reached the live login prompt; LightDM, NetworkManager, and nftables started."
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
