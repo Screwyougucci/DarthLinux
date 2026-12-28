@@ -17,7 +17,7 @@ packages=(
   aircrack-ng hcxtools
   john hashcat
   testdisk sleuthkit foremost yara
-  clamav lynis rkhunter
+  clamav lynis rkhunter ssh-audit checksec gitleaks bandit wavemon
 )
 
 cat <<'NOTICE'

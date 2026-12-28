@@ -20,16 +20,23 @@ def read(relative: str) -> str:
 
 
 def main() -> int:
-    packages = {
+    package_lines = [
         line.strip()
         for line in read("profiles/darth/packages.x86_64").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
-    }
+    ]
+    packages = set(package_lines)
     required_packages = {
         "base", "linux", "linux-firmware", "lightdm", "xfce4-session",
         "networkmanager", "nftables", "clamav", "nmap", "python",
     }
     require(required_packages <= packages, "Live ISO package list is missing: " + ", ".join(sorted(required_packages - packages)))
+    require("mesa" in packages and "libva-mesa-driver" not in packages, "Use the real mesa package, not the libva virtual provider.")
+    require("util-linux" in packages and "rfkill" not in packages, "rfkill is provided by util-linux, not a standalone package.")
+    require(len(package_lines) == len(packages), "ISO package profile contains duplicate package entries.")
+    require("bind" not in packages, "Do not install the full BIND DNS server in the base desktop image.")
+    workflow = read(".github/workflows/build-iso.yml")
+    require("bash scripts/validate-package-names.sh" in workflow, "CI must validate ISO and optional toolkit package names.")
 
     build = read("build.sh")
     require("DARTH_CI_SERIAL_CONSOLE" in build and "console=ttyS0,115200n8" in build,

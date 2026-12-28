@@ -103,7 +103,7 @@ class DarthFunctionalTests(unittest.TestCase):
             tf.addfile(info, io.BytesIO(payload))
         destination = self.root / "pivot-restore"
         result = run([TOOLS / "darth-recovery", "restore", archive, destination],
-                     input_text="RESTORE\\n", env=self.env)
+                     input_text="RESTORE\n", env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "outside" / "escaped.txt").exists())
 
@@ -359,7 +359,8 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("[OK] nmap", result.stdout)
         self.assertIn("[OK] tcpdump", result.stdout)
-        self.assertIn("wireshark not installed", result.stdout)
+        self.assertIn("[--] tshark not installed", result.stdout)
+        self.assertIn("wireshark-cli provides tshark", result.stdout)
         self.assertIn("darth-scope-scan 192.168.56.0/24", result.stdout)
         self.assertIn("AUTHORIZED TESTING", result.stdout)
 
@@ -562,6 +563,82 @@ class DarthFunctionalTests(unittest.TestCase):
         self.assertNotIn("FOUND", clean.stdout)
         self.assertTrue(eicar.exists(), "Scanner must detect without deleting its fixture.")
         self.assertTrue(benign.exists(), "Scanner must leave benign files untouched.")
+
+    def test_recovery_rejects_archives_with_too_many_entries(self):
+        archive = self.root / "too-many-entries.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            for index in range(10001):
+                info = tarfile.TarInfo(f"entry-{index}")
+                info.size = 0
+                tf.addfile(info)
+        destination = self.root / "limited-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("10,000-entry", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_rejects_archives_over_expanded_size_limit(self):
+        import gzip
+        archive = self.root / "oversized.tar.gz"
+        member = tarfile.TarInfo("oversized.bin")
+        member.size = 2 * 1024 * 1024 * 1024 + 1
+        with gzip.open(archive, "wb") as stream:
+            stream.write(member.tobuf())
+            stream.write(bytes(1024))
+        destination = self.root / "oversized-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="RESTORE\n", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("2 GiB expanded", result.stdout + result.stderr)
+        self.assertFalse(any(destination.iterdir()) if destination.exists() else False)
+
+    def test_recovery_noninteractive_restore_cancels_cleanly(self):
+        import io
+        archive = self.root / "noninteractive.tar.gz"
+        with tarfile.open(archive, "w:gz") as tf:
+            info = tarfile.TarInfo("safe.txt")
+            payload = b"safe"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        destination = self.root / "noninteractive-restore"
+        result = run([TOOLS / "darth-recovery", "restore", archive, destination],
+                     input_text="", env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cancelled", result.stdout + result.stderr)
+        self.assertFalse(destination.exists())
+
+    def test_security_toolkit_installer_uses_official_repository_package_set(self):
+        if os.geteuid() != 0:
+            self.skipTest("Fake-pacman installer test requires the isolated CI root user.")
+        marker = self.root / "pacman-args.txt"
+        fake_command(self.bin, "pacman",
+                     'printf "%s\\n" "$@" > "$DARTH_PACMAN_ARGS"')
+        result = run(["bash", ROOT / "scripts/install-security-tools.sh"],
+                     input_text="y\n",
+                     env={**self.env, "DARTH_PACMAN_ARGS": str(marker)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = marker.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[:3], ["-Syu", "--needed", "--"])
+        for package in ("arp-scan", "ssh-audit", "checksec", "gitleaks",
+                        "bandit", "wavemon", "testssl.sh"):
+            self.assertIn(package, args[3:])
+        for unsupported in ("bind", "netdiscover", "ffuf", "dirb", "dnsrecon"):
+            self.assertNotIn(unsupported, args[3:])
+
+    def test_scope_scan_rejects_timeout_over_ten_minutes(self):
+        result = run([TOOLS / "darth-scope-scan", "192.168.56.0/24", "--timeout", "601"], env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("between 1 and 600", result.stderr + result.stdout)
+
+    def test_installer_session_cancels_on_eof_before_launch(self):
+        marker = self.root / "archinstall-called"
+        fake_command(self.bin, "archinstall", 'touch "$DARTH_ARCHINSTALL_MARKER"')
+        result = run([TOOLS / "darth-installer-session"], input_text="",
+                     env={**self.env, "DARTH_ARCHINSTALL_MARKER": str(marker)})
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertFalse(marker.exists(), "EOF at confirmation must not launch archinstall.")
+        self.assertIn("cancelled", result.stdout.lower())
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DarthFunctionalTests)
