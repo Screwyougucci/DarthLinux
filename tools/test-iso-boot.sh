@@ -10,10 +10,36 @@ ISO="$(realpath "$1")"
 QEMU="$(command -v qemu-system-x86_64 || true)"
 [[ -n "$QEMU" ]] || { echo "qemu-system-x86_64 is required." >&2; exit 1; }
 
-OVMF_CODE="$(find /usr/share/OVMF /usr/share/ovmf -type f -iname 'OVMF_CODE*.fd' -print -quit 2>/dev/null || true)"
-[[ -n "$OVMF_CODE" ]] || { echo "OVMF_CODE firmware was not found; install the ovmf package." >&2; exit 1; }
-OVMF_VARS="${OVMF_CODE/OVMF_CODE/OVMF_VARS}"
-[[ -f "$OVMF_VARS" ]] || { echo "Matching OVMF_VARS firmware was not found for $OVMF_CODE." >&2; exit 1; }
+# OVMF package variants do not all use a literal CODE -> VARS filename
+# substitution. Prefer a firmware pair with matching names, and account for
+# Ubuntu's Secure Boot CODE image, whose variable store is commonly named
+# OVMF_VARS_4M.ms.fd rather than OVMF_VARS_4M.secboot.fd.
+OVMF_CODE=""
+OVMF_VARS=""
+while IFS= read -r candidate_code; do
+  candidate_vars="${candidate_code/OVMF_CODE/OVMF_VARS}"
+  if [[ -f "$candidate_vars" ]]; then
+    OVMF_CODE="$candidate_code"
+    OVMF_VARS="$candidate_vars"
+    break
+  fi
+
+  if [[ "$(basename "$candidate_code")" == "OVMF_CODE_4M.secboot.fd" ]]; then
+    candidate_vars="$(dirname "$candidate_code")/OVMF_VARS_4M.ms.fd"
+    if [[ -f "$candidate_vars" ]]; then
+      OVMF_CODE="$candidate_code"
+      OVMF_VARS="$candidate_vars"
+      break
+    fi
+  fi
+done < <(find /usr/share/OVMF /usr/share/ovmf -type f -iname 'OVMF_CODE*.fd' -print 2>/dev/null | sort)
+
+[[ -n "$OVMF_CODE" && -n "$OVMF_VARS" ]] || {
+  echo "A matching OVMF_CODE/OVMF_VARS firmware pair was not found; install the ovmf package." >&2
+  echo "Available OVMF files:" >&2
+  find /usr/share/OVMF /usr/share/ovmf -maxdepth 1 -type f -iname 'OVMF_*.fd' -print 2>/dev/null >&2 || true
+  exit 1
+}
 
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
