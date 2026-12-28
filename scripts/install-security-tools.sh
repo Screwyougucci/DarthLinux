@@ -11,9 +11,9 @@ command -v pacman >/dev/null 2>&1 || {
 }
 
 packages=(
-  nmap arp-scan netdiscover tcpdump traceroute wireshark-cli
-  bind whois mtr iperf3 openbsd-netcat
-  nikto sqlmap gobuster ffuf dirb mitmproxy testssl.sh dnsrecon
+  nmap arp-scan tcpdump traceroute wireshark-cli
+  whois mtr iperf3 openbsd-netcat
+  nikto sqlmap gobuster mitmproxy testssl.sh
   aircrack-ng hcxtools
   john hashcat
   testdisk sleuthkit foremost yara
