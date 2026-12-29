@@ -87,6 +87,13 @@ if live_unit.is_file():
     unit_text = live_unit.read_text(encoding="utf-8")
     require("Before=lightdm.service" in unit_text and "ExecStart=/usr/local/bin/darth-live-user-setup" in unit_text,
             "Live-user setup is not ordered before LightDM")
+    require("WantedBy=multi-user.target" in unit_text,
+            "Live-user account must be created during multi-user startup, before graphical.target")
+build_text = (ROOT / "build.sh").read_text(encoding="utf-8")
+require("multi-user.target.wants/darth-live-user.service" in build_text,
+        "ISO does not enable live-user creation before the graphical target")
+require("graphical.target.wants/darth-live-user.service" not in build_text,
+        "Live-user creation must not race LightDM at graphical-target startup")
 
 lightdm = PROFILE / "etc/lightdm/lightdm.conf"
 require(lightdm.is_file(), "Darth LightDM seat configuration is missing")
@@ -96,6 +103,9 @@ if lightdm.is_file():
             "LightDM does not autologin the unprivileged live user into the Darth desktop session")
     require("autologin-user=root" not in lightdm_text,
             "LightDM must never autologin root")
+greeter_text = (PROFILE / "etc/lightdm/lightdm-gtk-greeter.conf").read_text(encoding="utf-8")
+require("hide-users=true" in greeter_text and "show-manual-login=false" in greeter_text,
+        "Live greeter must hide root/manual login and use the configured Darth autologin")
 
 require("darth-live-user.service" in build and "darth-live-user-setup" in build
         and "/etc/systemd/system/darth-live-user.service" in build,
