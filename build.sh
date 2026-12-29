@@ -105,8 +105,9 @@ StartupNotify=false
 EOF
 # Prepare a dedicated unprivileged live account before LightDM starts.
 # The setup service is guarded by /run/archiso and is not installed on disk.
-mkdir -p "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants"
-ln -sf /etc/systemd/system/darth-live-user.service "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants/darth-live-user.service"
+mkdir -p "$TMP_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
+rm -f "$TMP_PROFILE/airootfs/etc/systemd/system/graphical.target.wants/darth-live-user.service"
+ln -sf /etc/systemd/system/darth-live-user.service "$TMP_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/darth-live-user.service"
 # Boot to the Darth desktop with safe live-user autologin; never autologin root.
 ln -sf /usr/lib/systemd/system/graphical.target "$TMP_PROFILE/airootfs/etc/systemd/system/default.target"
 ln -sf /usr/lib/systemd/system/lightdm.service "$TMP_PROFILE/airootfs/etc/systemd/system/display-manager.service"
