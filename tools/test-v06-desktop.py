@@ -25,7 +25,7 @@ packages = {
     line.strip() for line in (ROOT / "profiles/darth/packages.x86_64").read_text().splitlines()
     if line.strip() and not line.lstrip().startswith("#")
 }
-for package in ("flatpak", "pipewire-audio", "pipewire-alsa", "pipewire-pulse",
+for package in ("dbus", "flatpak", "pipewire-audio", "pipewire-alsa", "pipewire-pulse",
                 "wireplumber", "alsa-utils", "sof-firmware"):
     require(package in packages, f"Required 0.6 package missing: {package}")
 
@@ -87,6 +87,13 @@ if live_unit.is_file():
     unit_text = live_unit.read_text(encoding="utf-8")
     require("Before=lightdm.service" in unit_text and "ExecStart=/usr/local/bin/darth-live-user-setup" in unit_text,
             "Live-user setup is not ordered before LightDM")
+    require("WantedBy=multi-user.target" in unit_text,
+            "Live-user account must be created during multi-user startup, before graphical.target")
+build_text = (ROOT / "build.sh").read_text(encoding="utf-8")
+require("multi-user.target.wants/darth-live-user.service" in build_text,
+        "ISO does not enable live-user creation before the graphical target")
+require("graphical.target.wants/darth-live-user.service" not in build_text,
+        "Live-user creation must not race LightDM at graphical-target startup")
 
 lightdm = PROFILE / "etc/lightdm/lightdm.conf"
 require(lightdm.is_file(), "Darth LightDM seat configuration is missing")
@@ -96,6 +103,9 @@ if lightdm.is_file():
             "LightDM does not autologin the unprivileged live user into the Darth desktop session")
     require("autologin-user=root" not in lightdm_text,
             "LightDM must never autologin root")
+greeter_text = (PROFILE / "etc/lightdm/lightdm-gtk-greeter.conf").read_text(encoding="utf-8")
+require("hide-users=true" in greeter_text and "show-manual-login=false" in greeter_text,
+        "Live greeter must hide root/manual login and use the configured Darth autologin")
 
 require("darth-live-user.service" in build and "darth-live-user-setup" in build
         and "/etc/systemd/system/darth-live-user.service" in build,
@@ -108,10 +118,10 @@ session_script = ROOT / "tools/darth-session"
 require(session_script.is_file(), "Darth session launcher is missing")
 if session_script.is_file():
     session_text = session_script.read_text(encoding="utf-8")
-    require("exec darth-shell" in session_text and "xfwm4" in session_text,
+    require("exec darth-shell" in session_text and "xfwm4" in session_text and "darth-session.log" in session_text,
             "Darth session does not start its own shell with a window manager")
 session_entry = ROOT / "packaging/darth.desktop"
-require(session_entry.is_file() and "Exec=/usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
+require(session_entry.is_file() and "Exec=dbus-run-session -- /usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
         "Darth desktop session entry is missing or incorrect")
 require("darth-session" in build and "usr/share/xsessions" in build,
         "ISO build does not register the dedicated Darth session")
