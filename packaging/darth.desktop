@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Darth Linux
 Comment=The Darth Linux desktop session
-Exec=/usr/local/bin/darth-session
+Exec=dbus-run-session -- /usr/local/bin/darth-session
 TryExec=/usr/local/bin/darth-session
 Type=Application
 Icon=darth-linux
