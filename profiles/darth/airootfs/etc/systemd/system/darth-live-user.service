@@ -1,6 +1,5 @@
 [Unit]
 Description=Prepare the unprivileged Darth Linux live-session account
-DefaultDependencies=no
 After=local-fs.target
 Before=lightdm.service
 ConditionPathExists=/run/archiso
@@ -11,4 +10,4 @@ ExecStart=/usr/local/bin/darth-live-user-setup
 RemainAfterExit=yes
 
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target
