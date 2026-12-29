@@ -1,14 +1,32 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Darth's own desktop session. Xfwm4 is used only as the window manager;
-# the visible desktop, app launcher and interaction surface are Darth Shell.
+# Preserve startup diagnostics so a failed graphical login can be fixed
+# from a TTY instead of silently returning to LightDM.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$STATE_DIR"
+exec >>"$STATE_DIR/darth-session.log" 2>&1
+echo "===== Darth session starting: $(date -Is) ====="
+echo "USER=$USER DISPLAY=${DISPLAY:-unset} DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unset}"
+
 export XDG_CURRENT_DESKTOP="Darth"
 export XDG_SESSION_DESKTOP="darth"
 export DESKTOP_SESSION="darth"
 
+required=(darth-shell xfwm4 xfsettingsd)
+for command_name in "${required[@]}"; do
+  if ! command -v "$command_name" >/dev/null 2>&1; then
+    echo "FATAL: required session command not found: $command_name"
+    exit 127
+  fi
+done
+
 start_helper() {
-  "$@" >/dev/null 2>&1 &
+  if command -v "$1" >/dev/null 2>&1; then
+    "$@" >/dev/null 2>&1 &
+  else
+    echo "WARN: optional session helper not found: $1"
+  fi
 }
 
 start_helper xfsettingsd
@@ -19,8 +37,9 @@ start_helper blueman-applet
 
 # Start the user audio graph before the first application opens.
 if command -v systemctl >/dev/null 2>&1; then
-  systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service     >/dev/null 2>&1 || true
+  systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null 2>&1 || true
 fi
 
 sleep 1
+echo "Starting Darth Command Deck..."
 exec darth-shell
