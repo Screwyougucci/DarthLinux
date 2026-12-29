@@ -58,7 +58,7 @@ jobs:
             -w /src \
             archlinux:latest \
             bash -euo pipefail -c '
-              pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus clamav nmap
+              pacman -Syu --noconfirm python nftables desktop-file-utils librsvg gtk4 python-gobject xorg-server-xvfb xorg-xauth dbus sudo clamav nmap
               python tools/check-apps.py
               python tools/test-apps.py
               xvfb-run -a dbus-run-session -- python tools/test-gui-behavior.py
@@ -73,6 +73,20 @@ jobs:
               python tools/check-store-catalog.py
               python tools/check-desktop-config.py
               python tools/test-v06-desktop.py
+              # Exercise the live-account setup itself, not only its static configuration.
+              mkdir -p /run/archiso
+              bash tools/darth-live-user-setup
+              id darth
+              visudo -cf /etc/sudoers.d/90-darth-live
+              # Keep the GTK command deck alive under a real virtual X display.
+              set +e
+              timeout 8s xvfb-run -a dbus-run-session -- python tools/darth-shell
+              shell_status=$?
+              set -e
+              if [[ "$shell_status" -ne 124 ]]; then
+                echo "Darth Shell exited before the smoke-test timeout (status $shell_status)." >&2
+                exit 1
+              fi
               nft -c -f profiles/darth/airootfs/etc/nftables.conf
               bash -n build.sh scripts/install-custom-tools.sh scripts/install-helpers.sh scripts/install-security-tools.sh scripts/validate-package-names.sh tools/darth-session tools/darth-live-user-setup tools/test-iso-boot.sh
             '
