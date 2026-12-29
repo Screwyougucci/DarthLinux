@@ -25,7 +25,7 @@ packages = {
     line.strip() for line in (ROOT / "profiles/darth/packages.x86_64").read_text().splitlines()
     if line.strip() and not line.lstrip().startswith("#")
 }
-for package in ("flatpak", "pipewire-audio", "pipewire-alsa", "pipewire-pulse",
+for package in ("dbus", "flatpak", "pipewire-audio", "pipewire-alsa", "pipewire-pulse",
                 "wireplumber", "alsa-utils", "sof-firmware"):
     require(package in packages, f"Required 0.6 package missing: {package}")
 
@@ -108,10 +108,10 @@ session_script = ROOT / "tools/darth-session"
 require(session_script.is_file(), "Darth session launcher is missing")
 if session_script.is_file():
     session_text = session_script.read_text(encoding="utf-8")
-    require("exec darth-shell" in session_text and "xfwm4" in session_text,
+    require("exec darth-shell" in session_text and "xfwm4" in session_text and "darth-session.log" in session_text,
             "Darth session does not start its own shell with a window manager")
 session_entry = ROOT / "packaging/darth.desktop"
-require(session_entry.is_file() and "Exec=/usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
+require(session_entry.is_file() and "Exec=dbus-run-session -- /usr/local/bin/darth-session" in session_entry.read_text(encoding="utf-8"),
         "Darth desktop session entry is missing or incorrect")
 require("darth-session" in build and "usr/share/xsessions" in build,
         "ISO build does not register the dedicated Darth session")
